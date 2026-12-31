@@ -1,0 +1,13 @@
+keys/
+backend/wheels/
+data/
+.env*
+*.key
+*.pem
+*.sqlite*
+*.db
+__pycache__/
+dist/
+node_modules/
+*.log
+

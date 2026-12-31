@@ -1,0 +1,28 @@
+name: aibotops-community
+services:
+  community:
+    build: .
+    image: aibotops-community:local
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${CE_PORT:-8180}:8180"
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      CE_SECURITY_DIR: /opt/community/security
+      CE_ADMIN_SECRET: ${CE_ADMIN_SECRET:?请先设置随机管理口令}
+      CE_ORIGIN: ${CE_ORIGIN:-http://127.0.0.1:8180}
+      CE_FEISHU: ${CE_FEISHU:-}
+      CE_MODEL_URL: ${CE_MODEL_URL:-}
+      CE_MODEL: ${CE_MODEL:-}
+      CE_MODEL_KEY: ${CE_MODEL_KEY:-}
+    volumes:
+      - store:/opt/community/data
+      - security:/opt/community/security
+      - ./keys:/opt/community/keys:ro
+volumes:
+  store: {}
+  security: {}
+
