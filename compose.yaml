@@ -2,7 +2,7 @@ name: aibotops-community
 services:
   community:
     build: .
-    image: aibotops-community:local
+    image: ${CE_IMAGE_REPO:-aibotops-community}:local
     restart: unless-stopped
     ports:
       - "127.0.0.1:${CE_PORT:-8180}:8180"

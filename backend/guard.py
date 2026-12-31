@@ -44,46 +44,90 @@ def init():
           last INTEGER, category TEXT, reason TEXT, src TEXT, action TEXT, total INTEGER, resolved INTEGER);
         CREATE INDEX IF NOT EXISTS idx_events ON events(category,src,reason,action,last);
         CREATE TABLE IF NOT EXISTS heartbeat (id INTEGER PRIMARY KEY, ts INTEGER);
+        CREATE TABLE IF NOT EXISTS policy_change(
+          id INTEGER PRIMARY KEY,revision INTEGER NOT NULL,previous TEXT,changed INTEGER);
         """)
+        c.execute('BEGIN IMMEDIATE')
+        cols={r['name'] for r in c.execute('PRAGMA table_info(events)')}
+        if 'host_id' not in cols:c.execute('ALTER TABLE events ADD COLUMN host_id INTEGER')
+        if 'note' not in cols:c.execute("ALTER TABLE events ADD COLUMN note TEXT NOT NULL DEFAULT ''")
         c.execute('INSERT OR IGNORE INTO policy VALUES(1,?)',(Policy().model_dump_json(),))
+        c.execute('INSERT OR IGNORE INTO policy_change VALUES(1,1,NULL,NULL)')
 
-def record(kind,reason,src,action):
+def record(kind,reason,src,action,host_id=None):
     now=int(time.time())
     with store() as c:
         c.execute('BEGIN IMMEDIATE')
-        r=c.execute('SELECT id FROM events WHERE category=? AND src=? AND reason=? AND action=? AND resolved=0 AND last>? ORDER BY last DESC LIMIT 1',
-                    (kind,src,reason,action,now-60)).fetchone()
+        r=c.execute('SELECT id FROM events WHERE category=? AND src=? AND reason=? AND action=? AND host_id IS ? AND resolved=0 AND last>? ORDER BY last DESC LIMIT 1',
+                    (kind,src,reason,action,host_id,now-60)).fetchone()
         if r:
             c.execute('UPDATE events SET last=?,total=total+1 WHERE id=?',(now,r[0]))
         else:
-            c.execute('INSERT INTO events(last,category,reason,src,action,total,resolved) VALUES(?,?,?,?,?,1,0)',(now,kind,reason,src,action))
+            c.execute('INSERT INTO events(last,category,reason,src,action,total,resolved,host_id) VALUES(?,?,?,?,?,1,0,?)',(now,kind,reason,src,action,host_id))
             c.execute('DELETE FROM events WHERE id<=(SELECT max(id)-5000 FROM events)')
 
 def policy(c):
     return Policy.model_validate_json(c.execute('SELECT body FROM policy WHERE id=1').fetchone()[0])
 
+class Revision(BaseModel):
+    revision:int=Field(ge=1,lt=2**63)
+
+class Update(Revision):
+    policy:Policy
+
+class Acknowledge(BaseModel):
+    total:int=Field(ge=1,lt=2**63)
+    note:str=Field(default='',max_length=240)
+
+def change(revision,new=None):
+    with store() as c:
+        c.execute('BEGIN IMMEDIATE')
+        rev,prior=c.execute('SELECT revision,previous FROM policy_change WHERE id=1').fetchone()
+        if revision!=rev:raise HTTPException(409,'策略已更新，请重新载入后核对')
+        if new is None:
+            if prior is None:raise HTTPException(409,'没有上一版策略')
+            new=Policy.model_validate_json(prior)
+        current=policy(c)
+        if current==new:return rev
+        c.execute('UPDATE policy_change SET revision=revision+1,previous=?,changed=? WHERE id=1',
+                  (current.model_dump_json(),int(time.time())))
+        c.execute('UPDATE policy SET body=? WHERE id=1',(new.model_dump_json(),))
+        return rev+1
+
 def register(app,auth,log):
     @app.get('/api/security')
-    def list_events(category:Literal['全部','WAF','登录','终端','监控']='全部',pending:bool=False,key=Depends(auth)):
+    def list_events(category:Literal['全部','WAF','登录','终端','监控']='全部',pending:bool=False,q:str='',key=Depends(auth)):
+        if len(q)>80:raise HTTPException(422,'搜索词过长')
         with store() as c:
-            rows=c.execute("SELECT * FROM events WHERE (?='全部' OR category=?) AND (?=0 OR resolved=0) ORDER BY last DESC,id DESC LIMIT 100",(category,category,pending))
+            c.execute('BEGIN')
+            rows=c.execute("""SELECT * FROM events WHERE (?='全部' OR category=?) AND (?=0 OR resolved=0)
+                AND (instr(lower(src),lower(?)) OR instr(lower(reason),lower(?)) OR instr(lower(note),lower(?)))
+                ORDER BY last DESC,id DESC LIMIT 100""",(category,category,pending,q.strip(),q.strip(),q.strip()))
             count=c.execute('SELECT count(*) FROM events WHERE resolved=0').fetchone()[0]
             beat=c.execute('SELECT ts FROM heartbeat WHERE id=1').fetchone()
-            return dict(events=[dict(r) for r in rows],pending=count,policy=policy(c),connected=bool(beat and time.time()-beat[0]<45))
+            rev,prev,ts=c.execute('SELECT revision,previous,changed FROM policy_change WHERE id=1').fetchone()
+            return dict(events=[dict(r) for r in rows],pending=count,policy=policy(c),connected=bool(beat and time.time()-beat[0]<45),
+                        revision=rev,previous=Policy.model_validate_json(prev) if prev else None,changed=ts,heartbeat=beat[0] if beat else None)
 
     @app.post('/api/security/events/{event}/resolve')
-    def resolve(event:int,key=Depends(auth)):
+    def resolve(event:int,body:Acknowledge,key=Depends(auth)):
         with store() as c:
-            if not c.execute('UPDATE events SET resolved=? WHERE id=? AND resolved=0',(int(time.time()),event)).rowcount:
-                raise HTTPException(409,'事件已处理或已轮转')
+            if not c.execute('UPDATE events SET resolved=?,note=? WHERE id=? AND resolved=0 AND total=?',(int(time.time()),body.note.strip(),event,body.total)).rowcount:
+                raise HTTPException(409,'事件有新命中、已确认或已轮转，请刷新')
         log('确认安全事件',str(event))
         return dict(ok=True)
 
     @app.post('/api/security/policy')
-    def save(p:Policy,key=Depends(auth)):
-        with store() as c:c.execute('UPDATE policy SET body=? WHERE id=1',(p.model_dump_json(),))
-        log('更新 WAF 策略','拦截' if p.mode=='block' else '观察')
-        return p
+    def save(body:Update,key=Depends(auth)):
+        rev=change(body.revision,body.policy)
+        if rev!=body.revision:log('更新 WAF 策略',f'v{rev} · '+('拦截' if body.policy.mode=='block' else '观察'))
+        return dict(revision=rev)
+
+    @app.post('/api/security/rollback')
+    def rollback(body:Revision,key=Depends(auth)):
+        rev=change(body.revision)
+        log('回退 WAF 策略',f'v{rev}')
+        return dict(revision=rev)
 
 @asynccontextmanager
 async def lifecycle(app):

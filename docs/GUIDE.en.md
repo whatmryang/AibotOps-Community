@@ -103,6 +103,28 @@ Test [waf/site.conf](../waf/site.conf) in isolation. Retain the internal authori
 | Nginx demo gateway | Internal authorization service | Console and gateway use separate ports. The policy service must be healthy. |
 | Optional services | Feishu receives a host name and new state. The model receives three usage percentages. | Review recipients, data boundaries and fees before enabling either. |
 
+## Upgrades and rollback
+
+Use the existing checkout, project name, ports, volumes and settings. Back up the `store` and `security` volumes, `.env` and `keys/`. Plan for a brief outage and end browser SSH sessions. Leave the old container running so the script can retain its image.
+
+```sh
+git pull --ff-only
+sh scripts/start.sh --waf
+docker compose -f compose.yaml -f compose.waf.yaml ps
+```
+
+For console-only installations, omit `--waf` and check `docker compose ps`. Rebuild the frontend before using `--prebuilt`. If you run several installations on one Docker host, use distinct Compose projects, ports, origins and exported `CE_IMAGE_REPO` names to avoid sharing image tags.
+
+1. The default [readiness endpoint](http://127.0.0.1:8180/api/health) returns `ok` and the version after checking the frontend entry point and database reads. Check SSH sampling, the policy heartbeat and the demo separately.
+2. Sign in and check the version and existing records under **运行与审计**. History starts accumulating after upgrade. Earlier incidents remain visible without automatic links based on host names.
+3. If startup or readiness fails, the script attempts to restore the previously running image and exits with a nonzero status. Review the logs and check availability. For manual recovery with a local `:previous` image, run `sh scripts/start.sh --waf --rollback`. Omit `--waf` without the gateway.
+
+**Scope**　Restoring an image leaves volumes, configuration, source and managed hosts unchanged. The next build uses the current checkout. To undo a WAF change, select **查看上一版策略 → 回退策略**. One previous policy is retained.
+
+### API changes in 0.2.0
+
+Custom clients should read `GET /api/security` using an administrator session. Send the current `revision` and a complete `policy` object to `POST /api/security/policy`. Send `revision` to `POST /api/security/rollback`. To acknowledge an incident, send the displayed `total` and an optional `note` (up to 240 characters) to `POST /api/security/events/{id}/resolve`. On HTTP 409, reload and review before resubmitting. Keep credentials out of notes.
+
 ## Operations
 
 Edit `.env` and rerun the original startup command. Feishu and AI are off by default.
@@ -130,7 +152,7 @@ Edit `.env` and rerun the original startup command. Feishu and AI are off by def
 - **Origin mismatch:** check the scheme, host and port. `localhost` and `127.0.0.1` are different origins.
 - **Collection failure:** check container networking, credentials, key permissions and host fingerprints. Verify the SSH user can read `/proc/stat` and `/proc/meminfo` and run `awk` and `df`.
 - **Session expired:** sessions live in page memory for one hour. Reloading requires signing in again. A new login invalidates the previous session.
-- **Persistence:** the `store` volume contains hosts, latest samples and the audit log. The `security` volume contains policies and incidents. The audit log retains 5,000 entries and displays the latest 80. Back up `.env` and `keys/` separately and securely before migrating.
+- **Persistence:** the `store` volume contains hosts, up to 60 samples per host and the audit log. The `security` volume contains policies and incidents. The audit log retains 5,000 entries with an eight-entry host preview and 40 entries per page in the audit view. Back up `.env` and `keys/` separately and securely before migrating.
 
 </details>
 

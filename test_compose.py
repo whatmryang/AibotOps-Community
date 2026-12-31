@@ -22,6 +22,8 @@ def hit(path,status=200):
     if status==200:assert b'AibotOps Community' in content
 
 assert b'AibotOps' in request('/')
+assert request('/api/health')=={'ok':True,'version':'0.2.0'}
+request('/api/audit',status=401)
 request('/api/security',status=401)
 request('/api/login',{'secret':'incorrect'},401)
 headers['Authorization']='Bearer '+request('/api/login',{'secret':os.environ['CE_ADMIN_SECRET']})['access']
@@ -30,12 +32,22 @@ assert request('/api/security')['connected']
 assert request('/api/security?category=%E7%99%BB%E5%BD%95')['events']
 assert not request('/api/status')['hosts']
 policy='/api/security/policy'
-request(policy,dict(networks=['bad-ip']),422)
-request(policy,dict(mode='monitor',paths=['/review-only']))
+def save(p,status=200):
+    return request(policy,dict(revision=request('/api/security')['revision'],policy=p),status)
+save(dict(networks=['bad-ip']),422)
+base=save(dict(mode='monitor',paths=['/review-only']))
+assert save(dict(mode='monitor',paths=['/review-only']))==base
 hit('/review-only?secret=ignore-this')
 j=request('/api/security?category=WAF')
 assert j['events'][0]['action']=='仅记录' and 'ignore-this' not in str(j)
-request(policy,dict(mode='block',paths=['/review-only'],per_minute=0))
+block=save(dict(mode='block',paths=['/review-only'],per_minute=0))
+assert request('/api/security')['previous']['mode']=='monitor'
+request(policy,dict(**base,policy={}),409)
+request('/api/security/rollback',base,409)
+request('/api/security/rollback',block)
+assert request('/api/security')['policy']['mode']=='monitor'
+hit('/review-only')
+save(dict(mode='block',paths=['/review-only'],per_minute=0))
 hit('/welcome')
 hit('/review-only',403)
 hit('/review-only/test',403)
@@ -43,18 +55,24 @@ hit('/.env',403)
 j=request('/api/security?category=WAF&pending=true')
 r=next(x for x in j['events'] if x['reason']=='路径限制' and x['action']=='已拦截')
 assert r['total']>=2
-request('/api/security/events/'+str(r['id'])+'/resolve',{})
+assert j['heartbeat'] and j['changed']
+assert request('/api/security?q=nothing-found-here')['events']==[]
+ack='/api/security/events/'+str(r['id'])+'/resolve'
+request(ack,{'total':r['total']-1},409)
+request(ack,{'total':r['total']})
+request(ack,{'total':r['total']},409)
 assert r['id'] not in [e['id'] for e in request('/api/security?pending=true')['events']]
-request(policy,dict(networks=[r['src']],mode='block',per_minute=0))
+save(dict(networks=[r['src']],mode='block',per_minute=0))
 hit('/welcome',403)
-request(policy,dict(mode='block',per_minute=1))
+save(dict(mode='block',per_minute=1))
 for _ in range(3):
     try:hit('/welcome',403);break
     except AssertionError:pass
 else:raise AssertionError('rate policy')
-request(policy,dict(mode='monitor'))
+save(dict(mode='monitor'))
+assert request('/api/audit?q=waf')['items']
 hit('/welcome')
 request('/api/logout',{})
 request('/api/security',status=401)
-print('PASS compose: login / security / observation / enforced paths / IP / rate / redaction / ack / reset')
+print('PASS compose: readiness, login, audit, observation, paths, IP, rate, redaction, ack conflicts, policy rollback, reset')
 

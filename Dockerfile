@@ -20,5 +20,7 @@ COPY backend/main.py backend/metrics.py backend/guard.py backend/
 COPY --from=assets /web/dist frontend/dist/
 USER 10001
 EXPOSE 8180
+HEALTHCHECK --interval=15s --timeout=5s --start-period=8s --retries=3 \
+  CMD ["python","-c","import os,urllib.request as u,urllib.parse as p; h={'Host':p.urlsplit(os.environ['CE_ORIGIN']).netloc}; u.build_opener(u.ProxyHandler({})).open(u.Request('http://127.0.0.1:8180/api/health',headers=h),timeout=3)"]
 CMD ["python","-m","uvicorn","main:app","--app-dir","backend","--host","0.0.0.0","--port","8180","--no-proxy-headers","--no-access-log","--ws-max-size","65536"]
 

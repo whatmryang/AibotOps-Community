@@ -89,7 +89,41 @@ with tempfile.TemporaryDirectory() as temp:
             assert ws.receive_bytes()==b'ok'
             ws.send_json({'input':'done'})
         assert '终端连接' in c.get('/api/status').text
-        assert c.delete('/api/hosts/1').status_code==200
+        def first():return c.get('/api/status').json()['hosts'][0]
+        with patch.object(main,'read_metrics',return_value=h['facts']):
+            for _ in range(61):main.sample(1,'自动')
+        with patch.object(main,'read_metrics',side_effect=TimeoutError('private_marker')):
+            c.post('/api/hosts/1/sample')
+        recent=first()['samples']
+        assert len(recent)==60 and 'private_marker' not in str(recent)
+        assert recent[1]['source']=='自动' and recent[0]['source']=='手动'
+        assert not recent[0]['facts'] and '超时' in recent[0]['hint']
+        with main.db() as db:db.execute('UPDATE hosts SET ts=ts-181,facts=? WHERE id=1',(main.json.dumps(h['facts']),))
+        assert first()['stale']
+        with patch.object(main,'URL','https://example.invalid'),patch.object(main,'MODEL','mock'),patch.object(main,'APIKEY','mock'),patch.object(main.httpx,'post') as ai:
+            assert c.post('/api/hosts/1/explain').status_code==409 and not ai.called
+        for i in range(45):main.log('分页',str(i))
+        page=c.get('/api/audit',params={'q':'分页'}).json()
+        older=c.get('/api/audit',params={'q':'分页','before':page['before']}).json()
+        assert [int(r['target']) for r in page['items']+older['items']]==list(reversed(range(45)))
+        assert older['before']==0
+        incident=next(e for e in c.get('/api/security').json()['events'] if e['reason']=='磁盘超限')
+        assert incident['host_id']==1
+        path='/api/security/events/'+str(incident['id'])+'/resolve'
+        assert c.post(path,json=dict(total=incident['total'],note='完成复核')).status_code==200
+        assert c.get('/api/security',params={'q':'完成复核'}).json()['events'][0]['resolved']
+        edit=host|dict(revision=first()['revision'],threshold=75)
+        assert c.put('/api/hosts/1',json=edit).status_code==200
+        assert c.put('/api/hosts/1',json=edit).status_code==409
+        assert first()['state']=='未采集' and first()['samples'][0]['threshold']==90
+        edit['revision']=first()['revision']
+        assert c.put('/api/hosts/1',json=edit|dict(port=101)).status_code==409
+        assert len(first()['samples'])==60
+        new=c.put('/api/hosts/1',json=edit|dict(port=103)).json()['id']
+        assert new!=1 and not c.get('/api/status').json()['hosts'][-1]['samples']
+        with patch.object(main,'read_metrics',return_value=h['facts']):main.sample(new)
+        assert c.delete('/api/hosts/'+str(new)).status_code==200
+        with main.db() as db:assert not db.execute('SELECT 1 FROM samples').fetchone()
         assert c.post('/api/logout').status_code==200 and c.get('/api/status').status_code==401
-        print('OK auth, origin, host cap, quota, metrics, alert dedup/recovery, AI stub, loopback SSH+WS, audit, logout')
+        print('OK auth, host cap, edit conflicts, sample history, alert recovery, stale AI guard, SSH+WS, audit, incident notes, logout')
 

@@ -11,6 +11,9 @@ from pydantic import BaseModel, Field
 from metrics import parse_metrics
 import guard
 
+VERSION='0.2.0'
+started=int(time.time())
+
 ROOT=Path(__file__).resolve().parents[1]
 DATA=Path(os.getenv('CE_DATA',ROOT/'data'))
 KEYS=Path(os.getenv('CE_KEYS',ROOT/'keys'))
@@ -57,14 +60,22 @@ async def lifetime(app):
           name TEXT, address TEXT, port INTEGER, username TEXT, identity TEXT, threshold INTEGER,
           state TEXT DEFAULT '未采集', facts TEXT DEFAULT '{}', ts INTEGER, UNIQUE(address,port));
         CREATE TABLE IF NOT EXISTS audit(ts INTEGER,event TEXT,target TEXT);
+        CREATE TABLE IF NOT EXISTS samples(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,host INTEGER NOT NULL,ts INTEGER NOT NULL,
+            state TEXT NOT NULL,facts TEXT NOT NULL,hint TEXT NOT NULL,source TEXT NOT NULL);
+        CREATE INDEX IF NOT EXISTS samples_host_id ON samples(host,id);
         """)
+        if 'revision' not in {r['name'] for r in c.execute('PRAGMA table_info(hosts)')}:
+            c.execute('ALTER TABLE hosts ADD COLUMN revision INTEGER NOT NULL DEFAULT 1')
+        if 'threshold' not in {r['name'] for r in c.execute('PRAGMA table_info(samples)')}:
+            c.execute('ALTER TABLE samples ADD COLUMN threshold INTEGER')
     async def loop():
         while True:
             await asyncio.sleep(60)
             with db() as c:
                 ids=[r[0] for r in c.execute('SELECT id FROM hosts')]
             for i in ids:
-                try:await asyncio.to_thread(sample,i)
+                try:await asyncio.to_thread(sample,i,'自动')
                 except HTTPException:continue
                 except Exception:log('采集异常',str(i))
     task=asyncio.create_task(loop())
@@ -92,6 +103,37 @@ def auth(req: Request):
     return key
 
 guard.register(app,auth,log)
+
+@app.get('/api/health')
+def health():
+    # Public readiness returns no host, policy, configuration or exception data.
+    try:
+        with db() as c, guard.store() as g:
+            c.execute('SELECT id FROM hosts LIMIT 1')
+            c.execute('SELECT id FROM samples LIMIT 1')
+            guard.policy(g)
+        if not (ROOT/'frontend/dist/index.html').is_file():raise ValueError()
+    except (sqlite3.Error,OSError,TypeError,ValueError):
+        raise HTTPException(503,'服务未就绪')
+    return dict(ok=True,version=VERSION)
+
+@app.get('/api/audit')
+def audit(q:str='',before:int=0,key=Depends(auth)):
+    if not 0<=before<2**63 or len(q)>80:raise HTTPException(422,'筛选条件有误')
+    with db() as c:
+        rows=list(c.execute("""SELECT rowid AS id,* FROM audit WHERE (?=0 OR rowid<?)
+            AND (instr(lower(event),lower(?)) OR instr(lower(target),lower(?)))
+            ORDER BY rowid DESC LIMIT 41""",(before,before,q.strip(),q.strip())))
+    return dict(items=[dict(r) for r in rows[:40]],before=rows[39]['id'] if len(rows)>40 else 0)
+
+def sample_error(exc):
+    if isinstance(exc,paramiko.BadHostKeyException):return '主机指纹发生变化，请通过可信渠道核实'
+    if isinstance(exc,paramiko.AuthenticationException):return 'SSH 认证失败，请核对账号与密钥'
+    if isinstance(exc,(FileNotFoundError,PermissionError)) or str(exc)=='identity':return '检查密钥文件和 known_hosts 的挂载与权限'
+    if isinstance(exc,TimeoutError):return '连接或采集超时，请检查网络和主机负载'
+    if isinstance(exc,OSError):return '无法连接，请检查地址、端口和网络'
+    if isinstance(exc,paramiko.SSHException):return '检查 SSH 服务、密钥格式与已登记的主机指纹'
+    return '未取得有效指标，请核对 /proc 读取权限及 awk、df 输出'
 
 class Login(BaseModel):
     secret:str=Field(max_length=512)
@@ -128,12 +170,20 @@ class Host(BaseModel):
     identity:str=Field(max_length=60,pattern=r'^[A-Za-z0-9_][A-Za-z0-9_-]*$')
     threshold:int=Field(ge=1,le=100)
 
+class HostUpdate(Host):
+    revision:int=Field(ge=1,lt=2**63)
+
 @app.get('/api/status')
 def status(key=Depends(auth)):
     with db() as c:
+        c.execute('BEGIN')
         hosts=[dict(r) for r in c.execute('SELECT * FROM hosts ORDER BY id')]
-        for h in hosts:h['facts']=json.loads(h['facts'])
-        return dict(edition='community',hosts=hosts,limit=3,ai=bool(URL and MODEL and APIKEY),feishu=bool(HOOK),
+        for h in hosts:
+            h['facts']=json.loads(h['facts'])
+            recent=c.execute('SELECT * FROM samples WHERE host=? ORDER BY id DESC LIMIT 60',(h['id'],))
+            h['samples']=[dict(dict(r),facts=json.loads(r['facts'])) for r in recent]
+            h['stale']=bool(h['ts'] and time.time()-h['ts']>180)
+        return dict(edition='community',version=VERSION,started=started,hosts=hosts,limit=3,ai=bool(URL and MODEL and APIKEY),feishu=bool(HOOK),
               audit=[dict(r) for r in c.execute('SELECT * FROM audit ORDER BY rowid DESC LIMIT 80')])
 
 @app.post('/api/hosts')
@@ -147,10 +197,37 @@ def add(h:Host,key=Depends(auth)):
     log('新增主机',h.name)
     return {'ok':True}
 
+@app.put('/api/hosts/{i}')
+def update(i:int,h:HostUpdate,key=Depends(auth)):
+    if not h.name.strip():raise HTTPException(422,'请输入名称')
+    with db() as c:
+        c.execute('BEGIN IMMEDIATE')
+        old=c.execute('SELECT * FROM hosts WHERE id=?',(i,)).fetchone()
+        if not old or old['revision']!=h.revision:raise HTTPException(409,'主机已更新，请重新载入')
+        changed=[k for k in Host.model_fields if old[k]!=getattr(h,k)]
+        if not changed:return dict(id=i)
+        replace='port' in changed or 'address' in changed
+        values=(h.name,h.address,h.port,h.username,h.identity,h.threshold)
+        try:
+            if replace:
+                # A different endpoint must not inherit old incident links or metrics.
+                c.execute('DELETE FROM samples WHERE host=?',(i,))
+                c.execute('DELETE FROM hosts WHERE id=?',(i,))
+                i=c.execute('INSERT INTO hosts(name,address,port,username,identity,threshold) VALUES(?,?,?,?,?,?)',values).lastrowid
+            else:
+                c.execute('UPDATE hosts SET name=?,address=?,port=?,username=?,identity=?,threshold=?,revision=revision+1 WHERE id=?',(*values,i))
+                if set(changed)-{'name'}:
+                    c.execute("UPDATE hosts SET ts=NULL,state='未采集',facts='{}' WHERE id=?",(i,))
+        except sqlite3.IntegrityError:raise HTTPException(409,'该地址和端口已存在')
+    log('更换主机地址或端口' if replace else '编辑主机',old['name']+' → '+h.name if old['name']!=h.name else h.name)
+    return dict(id=i)
+
 @app.delete('/api/hosts/{i}')
 def remove(i:int,key=Depends(auth)):
     h=get(i)
-    with db() as c:c.execute('DELETE FROM hosts WHERE id=?',(i,))
+    with db() as c:
+        if not c.execute('DELETE FROM hosts WHERE id=?',(i,)).rowcount:raise HTTPException(409,'主机已移除')
+        c.execute('DELETE FROM samples WHERE host=?',(i,))
     log('移除主机',h['name'])
     return {'ok':True}
 
@@ -198,21 +275,27 @@ def notify(h,state):
         if j.get('code',j.get('StatusCode'))!=0:raise ValueError()
     except Exception:log('飞书通知失败',h['name'])
 
-def sample(i):
+def sample(i,source='手动'):
     if not busy.acquire(False):raise HTTPException(409,'正在采集，稍后重试')
     try:
         h=get(i)
+        hint=''
         try:
             facts=read_metrics(h)
             high=[lab for k,lab in [('cpu','CPU'),('mem','内存'),('disk','磁盘')] if facts[k]>=h['threshold']]
             state='、'.join(high)+'超限' if high else '正常'
-        except Exception:
-            facts={};state='采集失败'
+        except Exception as exc:
+            facts={};state='采集失败';hint=sample_error(exc)
+        now=int(time.time())
+        payload=json.dumps(facts)
         with db() as c:
-            if not c.execute('UPDATE hosts SET state=?,facts=?,ts=? WHERE id=?',(state,json.dumps(facts),int(time.time()),i)).rowcount:return
+            if not c.execute('UPDATE hosts SET state=?,facts=?,ts=? WHERE id=? AND revision=?',(state,payload,now,i,h['revision'])).rowcount:
+                raise HTTPException(409,'采集期间主机配置已变更，请重新采集')
+            c.execute('INSERT INTO samples(host,ts,state,facts,hint,source,threshold) VALUES(?,?,?,?,?,?,?)',(i,now,state,payload,hint,source,h['threshold']))
+            c.execute('DELETE FROM samples WHERE host=? AND id<=(SELECT id FROM samples WHERE host=? ORDER BY id DESC LIMIT 1 OFFSET 60)',(i,i))
         if state!=h['state']:
             log(state,h['name'])
-            if state!='正常':guard.record('监控',state,h['name'],'请核查')
+            if state!='正常':guard.record('监控',state,h['name'],'请核查',i)
             if state!='正常' or h['state']!='未采集':notify(h,state)
         return {'state':state}
     finally:busy.release()
@@ -225,7 +308,8 @@ def collect(i:int,key=Depends(auth)):
 def explain(i:int,key=Depends(auth)):
     h=get(i)
     if not URL.startswith('https://') or not MODEL or not APIKEY:raise HTTPException(409,'请配置模型 HTTPS 接口')
-    if not json.loads(h['facts']):raise HTTPException(409,'请先采集指标')
+    if not json.loads(h['facts']) or not h['ts'] or time.time()-h['ts']>180:
+        raise HTTPException(409,'请重新采集最新指标')
     try:
         data={'model':MODEL,'messages':[{'role':'user','content':'仅根据这组 Linux 指标百分比，用中文简述风险与人工检查建议，不要生成命令。'+h['facts']}],'max_tokens':400}
         r=httpx.post(URL,headers={'Authorization':'Bearer '+APIKEY},json=data,timeout=25,trust_env=False)
@@ -261,7 +345,7 @@ async def terminal(ws:WebSocket,i:int):
     except Exception:
         if h and not ch:
             log('终端连接失败',h['name'])
-            guard.record('终端','SSH 连接失败',h['name'],'连接未建立')
+            guard.record('终端','SSH 连接失败',h['name'],'连接未建立',i)
     finally:
         with suppress(EOFError,OSError):
             if ch:ch.close()

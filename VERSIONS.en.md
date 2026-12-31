@@ -36,10 +36,10 @@ In commercial editions the JyRelay client connects outbound to a designated rela
 
 | Capability and use | Community | Professional | Enterprise |
 | --- | --- | --- | --- |
-| **Security Center**<br>Review failed sign-ins, SSH connection failures, host alerts and gateway events together. | Four event categories | Host probes and events | Host probes and events |
+| **Security Center**<br>Review failed sign-ins, SSH connection failures, host alerts and gateway events together. | Search by source or reason, linked hosts and resolution notes | Host probes and events | Host probes and events |
 | **Incident handling**<br>Group repeat events, filter the queue and acknowledge a review. Acknowledgement does not change host health. | Group, filter, acknowledge | Triage and record actions | Triage and record actions |
 | **Host detection and response**<br>Collect host security events and respond according to configured policies. | — | Probe and policies | Probe and policies |
-| **Web application firewall**<br>Community checks requests at the configured gateway, not every site on the host. | One Nginx site | Centralized OpenResty | Centralized OpenResty |
+| **Web application firewall**<br>Community checks requests at the configured gateway, not every site on the host. | One Nginx site with policy preview and rollback | Centralized OpenResty | Centralized OpenResty |
 | **IP rules**<br>Check the address the gateway sees before applying a rule behind a proxy or NAT. | IP or CIDR | Allow and deny lists | Allow and deny lists |
 | **Enforcement**<br>Review matches in monitor mode before enforcing a rule. | Observe or block | Per site and policy | Per site and policy |
 | **Sensitive paths**<br>Match sensitive files or a directory and its descendants. | Built-ins and prefixes | Built-ins and custom rules | Built-ins and custom rules |
@@ -51,7 +51,7 @@ In commercial editions the JyRelay client connects outbound to a designated rela
 
 | Capability and use | Community | Professional | Enterprise |
 | --- | --- | --- | --- |
-| **CPU, memory, root filesystem**<br>Check the sample time. Community reports the root filesystem, not every mount. | About once a minute | History across hosts | History across hosts |
+| **CPU, memory, root filesystem**<br>Check the sample time. Community reports the root filesystem, not every mount. | About once a minute, with 60 samples and failure hints per host | History across hosts | History across hosts |
 | **Thresholds**<br>On Community, a reading at or above the shared threshold triggers an alert. | One per host | Per metric | Per metric |
 | **Notification noise**<br>Community does not repeat a notification for an unchanged state. | State changes | Silences and maintenance windows | Silences and maintenance windows |
 | **Feishu**<br>Notify the configured group of the host name and new state. The first healthy sample is silent. | Bot webhook | Supported | Supported |
@@ -84,7 +84,7 @@ In commercial editions the JyRelay client connects outbound to a designated rela
 
 | Capability and use | Community | Professional | Enterprise |
 | --- | --- | --- | --- |
-| **Audit log**<br>Community logs logins, inventory changes, terminal sessions, AI requests and policy edits, not shell contents. | Admin actions | User and task audits | User and task audits |
+| **Audit log**<br>Community logs logins, inventory changes, terminal sessions, AI requests and policy edits, not shell contents. | Search the last 5,000 records by event or target | User and task audits | User and task audits |
 | **Terminal recording**<br>Use session recording where policy permits and control who may replay a session. | — | Recording and replay | Recording and replay |
 | **Users and roles**<br>Separate viewing, execution and approval responsibilities. | One admin | Team roles | Organization roles |
 | **Tenant isolation**<br>Separate data and access by customer or department. | — | — | By organization |

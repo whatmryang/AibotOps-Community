@@ -20,4 +20,6 @@ frontend/src/*
 !frontend/src/main.js
 !frontend/src/App.vue
 !frontend/src/Security.vue
+!frontend/src/History.vue
+!frontend/src/Operations.vue
 

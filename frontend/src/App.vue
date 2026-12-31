@@ -1,16 +1,19 @@
 <script setup>
 import {ref,nextTick} from 'vue'
 import Security from './Security.vue'
+import Operations from './Operations.vue'
+import History from './History.vue'
+const scrollTop=()=>window.scrollTo(0,0)
 const section=ref('hosts')
 const access=ref(''),pwd=ref(''),error=ref(''),creating=ref(false),view=ref({hosts:[],audit:[]}),shell=ref(null),target=ref(''),note=ref(''),wait=ref(false)
 const blank=()=>({name:'',address:'',port:22,username:'',identity:'',threshold:90})
-const host=ref(blank())
+const host=ref(blank()),editing=ref(null),focusId=ref(0)
 let socket,term,observer,clock
 function close(){
  const old=socket;socket=null;old?.close();observer?.disconnect();term?.dispose();term=null;target.value=''
 }
 function reset(){
- close();section.value='hosts';clearInterval(clock);access.value='';view.value={hosts:[],audit:[]};note.value='';creating.value=false
+ close();section.value='hosts';clearInterval(clock);access.value='';view.value={hosts:[],audit:[]};note.value='';cancelForm();focusId.value=0
 }
 async function request(path,method='GET',body){
  const res=await fetch('/api/'+path,{method,headers:{Authorization:'Bearer '+access.value,'Content-Type':'application/json'},body:body&&JSON.stringify(body)})
@@ -31,7 +34,26 @@ function login(){act(async()=>{
  await refresh()
  clock=setInterval(()=>refresh().catch(e=>error.value=e.message),20000)
 })}
-function add(){act(async()=>{await request('hosts','POST',host.value);creating.value=false;host.value=blank();await refresh()})}
+function cancelForm(){creating.value=false;host.value=blank();editing.value=null}
+function edit(h){
+ const fields=Object.keys(blank()).map(k=>[k,h[k]])
+ host.value={...Object.fromEntries(fields),revision:h.revision}
+ editing.value=h;creating.value=true;scrollTop()
+}
+async function locate(id){
+ await refresh()
+ if(!view.value.hosts.some(h=>h.id===id))throw Error('主机已移除或地址已更换')
+ section.value='hosts';focusId.value=id;await nextTick()
+ document.getElementById('host-'+id)?.scrollIntoView({block:'center'})
+}
+function add(){act(async()=>{
+ const h=editing.value
+ if(h&&(h.address!==host.value.address||h.port!==host.value.port)
+  &&!confirm('地址或端口已更换，将清除原主机的采样历史。旧事件仍保留，但不再关联新地址。继续？'))return
+ const result=await request(h?'hosts/'+h.id:'hosts',h?'PUT':'POST',host.value)
+ if(h){close();note.value='';focusId.value=result.id}
+ cancelForm();await refresh()
+})}
 function action(h,k){
  const path='hosts/'+h.id
  if(k==='remove'&&!confirm('从本地清单移除 '+h.name+'？主机本身不会被修改。'))return
@@ -67,24 +89,28 @@ const stamp=t=>t?new Date(t*1000).toLocaleString('zh-CN',{hour12:false}):'尚未
  <p role="alert" v-if="error">{{error}}</p>
  <form v-if="!access" @submit.prevent="login" class="login"><small>主机管理</small><h1>登录工作台</h1><label>管理员口令<input required type="password" v-model="pwd" autocomplete="current-password"></label><button class="primary" :disabled="wait">登录</button></form>
  <template v-else>
- <nav><button :class="{primary:section==='hosts'}" @click="section='hosts'">主机管理</button> <button :class="{primary:section==='security'}" @click="close();section='security'">安全中心与 WAF</button></nav>
- <Security v-if="section==='security'" :request="request"/>
+ <nav><button :class="{primary:section==='hosts'}" @click="section='hosts'">主机管理</button> <button :class="{primary:section==='security'}" @click="close();section='security'">安全中心与 WAF</button> <button :class="{primary:section==='ops'}" @click="close();section='ops'">运行与审计</button></nav>
+ <Security v-if="section==='security'" :request="request" :hosts="view.hosts" @locate="id=>act(()=>locate(id))"/>
+ <Operations v-else-if="section==='ops'" :request="request" :view="view" :stamp="stamp"/>
  <template v-else>
  <div class="heading"><div><h1>主机概览</h1><span>{{view.hosts.length}} / 3 台 · 每分钟采集 · 飞书{{view.feishu?'已配置':'未配置'}}</span></div>
- <button class="primary" @click="creating=!creating" :disabled="view.hosts.length>=3">{{creating?'取消添加':'＋ 添加主机'}}</button></div>
+ <button class="primary" @click="creating?cancelForm():creating=true" :disabled="wait||(!creating&&view.hosts.length>=3)">{{creating?'取消':'＋ 添加主机'}}</button></div>
  <form v-if="creating" @submit.prevent="add" class="add">
+ <div v-if="editing" style="grid-column:1/-1"><h2>编辑主机 · {{editing.name}}</h2><small>更换地址或端口会清除旧采样。修改凭据或阈值后，请重新采集。</small></div>
  <label>主机名称<input v-model.trim="host.name" required></label><label>IP 或域名<input v-model.trim="host.address" required></label><label>SSH 端口<input v-model.number="host.port" type="number" min="1" max="65535" required></label>
  <label>SSH 用户<input v-model.trim="host.username" required></label><label>密钥文件名<input v-model.trim="host.identity" pattern="[A-Za-z0-9_][A-Za-z0-9_\-]*" placeholder="如 ops01，无路径" required></label>
  <label>告警阈值 (%)<input v-model.number="host.threshold" type="number" min="1" max="100" required></label>
- <button class="primary" :disabled="wait">保存主机</button></form>
+ <button class="primary" :disabled="wait">{{editing?'保存修改':'保存主机'}}</button></form>
  <section v-if="!view.hosts.length&&!creating"><h2>添加第一台 Linux 主机</h2><p>先在服务端 keys 目录配置 SSH 私钥和已核验的 known_hosts，再填写连接信息。</p></section>
- <div class="grid"><section v-for="h in view.hosts" :key="h.id"><strong :class="{bad:!['正常','未采集'].includes(h.state)}">{{h.state}}</strong><h2>{{h.name}}</h2><span>{{h.address}} · {{h.port}}</span>
+ <div class="grid"><section v-for="h in view.hosts" :key="h.id" :id="'host-'+h.id" :class="{focused:h.id===focusId}"><strong :class="{bad:h.stale||!['正常','未采集'].includes(h.state)}">{{h.stale?'数据过期':h.state}}</strong><h2>{{h.name}}</h2><span>{{h.address}} · {{h.port}}</span>
  <div v-for="(label,k) in {cpu:'CPU',mem:'内存',disk:'磁盘'}" :key="k" class="metric">{{label}}<progress max="100" :value="h.facts[k]??0"></progress>{{h.facts[k]!=null?h.facts[k]+'%':'—'}}</div>
- <small>{{stamp(h.ts)}} · 阈值 {{h.threshold}}%</small><footer>
- <button @click="action(h,'sample')" :disabled="wait">采集</button><button @click="act(()=>connect(h))" :disabled="wait">终端</button><button :disabled="!view.ai||wait" @click="action(h,'explain')" title="仅发送三项资源占用百分比，模型服务商可能计费">AI 解读</button><button @click="action(h,'remove')">移除</button></footer></section></div>
+ <small>{{stamp(h.ts)}} · 阈值 {{h.threshold}}%</small>
+ <History :host="h" :stamp="stamp"/>
+ <footer>
+ <button @click="action(h,'sample')" :disabled="wait">采集</button><button @click="act(()=>connect(h))" :disabled="wait">终端</button><button :disabled="!view.ai||wait||h.stale||h.facts.cpu==null" @click="action(h,'explain')" title="仅发送三项资源占用百分比，模型服务商可能计费">AI 解读</button><button @click="edit(h)" :disabled="creating||wait">编辑</button><button @click="action(h,'remove')" :disabled="creating||wait">移除</button></footer></section></div>
  <section v-if="note"><button class="right" @click="note=''">关闭</button><div class="text">{{note}}</div></section>
  <section v-if="target"><button class="right" @click="close">断开</button><h2>{{target}} · SSH 终端</h2><div ref="shell" class="shell"></div></section>
- <section><h2>操作与告警记录</h2><div class="event" v-for="(r,i) in view.audit" :key="i"><small>{{stamp(r.ts)}}</small><b>{{r.event}}</b><span>{{r.target}}</span></div></section>
+ <section><button class="right" @click="close();section='ops';scrollTop()">查看全部</button><h2>操作与告警记录</h2><div class="event" v-for="(r,i) in view.audit.slice(0,8)" :key="i"><small>{{stamp(r.ts)}}</small><b>{{r.event}}</b><span>{{r.target}}</span></div></section>
  </template>
  </template>
 </main></template>
@@ -99,4 +125,7 @@ small,span,label{color:#536987}small{font-size:13px}section,form{background:whit
 .metric,.event{display:grid;align-items:center;grid-template-columns:40px 1fr 54px;gap:8px;margin:15px 0;font-size:13px}
 progress{width:100%;accent-color:#216dd3;height:9px}.event{grid-template-columns:1.4fr 1fr 1fr;border-top:1px solid #edf1f7;padding:10px 0;margin:0}
 .bad,[role=alert]{color:#ae3d21;background:#fff3eb;padding:6px}.shell{height:440px;padding:12px;background:#0b192d}.text{white-space:pre-wrap}
+body{margin:0}nav{display:flex;flex-wrap:wrap;gap:8px}progress{min-width:0}summary{cursor:pointer;color:#1554ac}
+@media(max-width:540px){nav button,footer button{font-size:13px;padding:6px}section,form{padding:16px}header b{font-size:18px;margin-right:8px}header button{font-size:12px}.event{grid-template-columns:1fr 1fr}.event small{grid-column:1/-1}}
+.focused{border-color:#3278df;box-shadow:0 0 0 3px #daeaff}.grid footer{gap:6px}.grid footer button{padding:5px 7px;font-size:13px}
 </style>

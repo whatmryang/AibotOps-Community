@@ -2,60 +2,70 @@
 
 [简体中文](README.md) · [Capabilities](#capabilities) · [Screenshots](#community-in-action) · [Compare 53 items](VERSIONS.en.md) · [Quick start](#docker-quick-start) · [Product site](https://www.jyops.cn/en/products.html#aibotops)
 
-**AibotOps Community** is an open-source platform for Linux operations and security, built by [JYOps](https://www.jyops.cn/en/). Check host health, receive alerts, ask for a second look at a reading, open a terminal and review web traffic events from one console. Commercial editions add fleet inspections, change approvals, remediation workflows and reporting.
+# AibotOps Community · Self-hosted Linux operations
 
-**This repository contains Community**, the open-source edition for one administrator and **up to three Linux hosts**. Run the console with Docker Compose and reach your servers over SSH. No agent is required on the hosts. Monitoring, terminals, security events and a single-site WAF all work without an AI account or a Feishu integration.
+**One administrator, up to three Linux hosts, one browser.** Built by [JYOps](https://www.jyops.cn/en/), AibotOps Community is designed for personal servers and small deployments such as a web server, a database and a backup node. Run the console with Docker Compose and connect over SSH with a key. The managed servers need no monitoring agent.
+
+When a disk alert arrives, use the last 60 samples to tell a sudden spike from a steady climb. Open a browser terminal on the affected host, check where the backups are mounted, then sample again and record what you found. If it happens again, search the host name to review the timeline.
+
+> **New in v0.2.0**　Host editing, metric trends, links from incidents to hosts, resolution notes, searchable audit history, WAF policy rollback and Docker upgrade checks. See [upgrades and rollback](docs/GUIDE.en.md#upgrades-and-rollback).
 
 ## Capabilities
 
-| Work | Community · this repository | Professional and Enterprise · separate licenses |
-| --- | --- | --- |
-| [Assets and connectivity](VERSIONS.en.md#hosts-and-connectivity) | Linux inventory, key-based authentication, host verification and browser SSH | Windows, databases, network devices, CSV import/export and cross-network tasks through JyRelay |
-| [Monitoring and on-call](VERSIONS.en.md#monitoring-and-alerts) | CPU, memory and root filesystem readings, thresholds and Feishu notifications on state changes | Metric history, custom signals, dynamic baselines, service checks, log monitoring, on-call schedules, escalation and wallboards |
-| [AI and automation](VERSIONS.en.md#ai-and-operations) | An on-demand explanation of one host’s latest sample | Conversational tools, runbook retrieval, scheduled inspections, scripts, file management, configuration backups, releases, rollback and PDF reports |
-| [Security](VERSIONS.en.md#security-center-and-waf) | Sign-in, SSH, monitoring and WAF incidents; one Nginx gateway | Host detection and response, centralized OpenResty policies, vulnerability checks, approval and verification |
-| [Audit and collaboration](VERSIONS.en.md#audit-collaboration-and-delivery) | One administrator; sign-in, inventory, connection and policy records | Roles, command approvals, task history and terminal replay |
+| Question | What Community provides |
+| --- | --- |
+| [How do I connect?](#connect-your-first-host) | Edit the SSH endpoint, account, key filename and threshold. Verify the host key and open a terminal with the configured account. |
+| [Is the load persistent?](#monitoring-notifications-and-ai-insights) | Switch between CPU, memory and root filesystem trends. Review 60 samples per host, read failure hints and spot readings older than three minutes. |
+| [Which incidents need attention?](#review-security-events) | Receive Feishu notifications on state changes, filter pending incidents, revisit the host and record a resolution note. |
+| [Will a rule block legitimate traffic?](#security-center-and-waf) | Observe before enforcing IP, path, sensitive file and rate controls at one Nginx gateway. Preview and restore the previous policy. |
+| [What changed yesterday?](#runtime-and-audit-history) | Check the version, start time and host counts. Search the latest 5,000 audit entries by event or target. |
+| [What if an upgrade fails?](docs/GUIDE.en.md#upgrades-and-rollback) | The launch script checks readiness and keeps the previously running image for recovery. |
 
-**Enterprise** adds asset discovery on authorized networks, isolation by organization, separate AI quotas and custom branding. See the [full comparison](VERSIONS.en.md) for licensing, deployment and support.
+**AI and Feishu are optional.** Monitoring, terminals, security events, WAF and audit history work without them. For approvals, cross-network tasks and tenant isolation, [compare all 53 items](VERSIONS.en.md).
 
 ## Community in action
 
-The four screenshots below show the Community frontend in Chinese. A local mock service provided the metrics, event descriptions and AI response. Open an image for a closer look.
+These screenshots use the Chinese Community UI with local demonstration data for hosts, events and AI responses.
 
 ### Connect your first host
 
-Provision a dedicated SSH key and verify the server identity on the deployment machine. Enter only the key filename in the form. Save the host, then select **采集** for a test reading.
+Prepare a dedicated private key and a verified host key on the deployment machine. Enter only the key filename. Save the host, then click **采集** to check the readings and timestamp.
 
-![The connection form includes host name, address, SSH port, user, key filename and alert threshold](docs/images/community-connect.png)
+![Host form with SSH endpoint, account, key filename and alert threshold](docs/images/community-connect.png)
 
-Click **终端** to connect as the configured user. The key stays on the deployment machine. Community records when sessions begin and end, not the commands or output. [See the SSH terminal](docs/GUIDE.en.md#browser-ssh-terminal).
+Click **编辑** to rotate keys or adjust the account or threshold while keeping samples. Changing the address or port clears the old samples and detaches earlier incidents after confirmation. [Set up SSH keys](docs/GUIDE.en.md#connect-your-first-host)
 
 ### Monitoring, notifications and AI insights
 
-Each card shows a host, its address, the sample time, three readings and a threshold. The background collector runs roughly once a minute. Click **采集** to take a fresh sample. If collection fails, the card shows missing values rather than zero load.
+The three cards show CPU, memory and root filesystem trends respectively. The backup node has reached **92%** against a **90%** threshold. Expand **采样明细** to review readings, collection methods and failure hints. Manual samples count toward the 60 entries, so the chart does not represent a fixed hour.
 
-![CPU, memory and root filesystem usage for three hosts, with a simulated AI recommendation for the backup node](docs/images/community-observe.png)
+![Three metric trends and a sample AI response for a backup host over its disk threshold](docs/images/community-observe.png)
 
-- **Alerts:** one threshold per host applies to all three metrics. Reaching it changes the state. With Feishu enabled, the group receives the host name and new state without repeated messages for unchanged readings.
-- **AI insights:** click **AI 解读** to share just the CPU, memory and root filesystem percentages. No host addresses, keys, logs or terminal contents are sent to the model. It cannot execute commands.
-
-[See the alert and recovery example](docs/GUIDE.en.md#from-alert-to-recovery)
+- **Notifications**　Collection runs about once a minute. Feishu can notify you on the first abnormal reading, a change in the problem or recovery. An unchanged state generates no repeat messages.
+- **AI insights**　Click **AI 解读** to share only the three utilization percentages with your configured model. Failed or stale samples are excluded. The model cannot execute commands.
+- **Verification**　Open the [browser terminal](docs/GUIDE.en.md#browser-ssh-terminal), check the root filesystem with `df -h /` and verify the mount for your backup directory. Sample again after taking action.
 
 ### Review security events
 
-Failed sign-ins, failed SSH connections, monitoring alerts and gateway matches appear in Security Center. Filter by category or pending status. Repeated hits with the same source, category, reason and action are grouped while pending if successive hits are less than 60 seconds apart.
+Filter by category or search by source, reason or note. Click **查看主机** on a new monitoring or SSH failure event to find the host. The internal ID distinguishes hosts with identical names.
 
-![Example gateway, login, monitoring and SSH events with pending and acknowledged states](docs/images/community-events.png)
+![Incident counts, host links, latest status and a resolution note](docs/images/community-events.png)
 
-**Acknowledgement** records a human decision. **Recovery** requires a healthy sample. Acknowledging an event does not change a reading, and a healthy reading does not erase a pending event.
+**确认处理** records a human decision. Recovery requires a healthy sample. A new hit on the same pending incident requires a fresh review before acknowledgement. [Follow a recovery example](docs/GUIDE.en.md#from-alert-to-recovery)
 
 ### Security Center and WAF
 
-The WAF supports IP and CIDR rules, sensitive file protection, directory prefixes and request limits per direct peer per minute. Start with **观察并记录** (monitor), review the matches and only then enable **拦截并记录** (block).
+Start with **观察并记录** to inspect matches before switching to **拦截并记录**. If a rule blocks valid traffic, expand **查看上一版策略** to check the previous mode, sources, paths and limits before restoring them. Stale edits cannot overwrite a newer policy.
 
-![Monitoring mode with sensitive file protection, rate limit, peer address and restricted path](docs/images/community-policy.png)
+![WAF revision, heartbeat, monitor mode and a preview of the previous policy](docs/images/community-policy.png)
 
-The default gateway covers only the demo site. It does not protect the console or other sites automatically. [Compare HTTP 200 and 403 on the same path](docs/GUIDE.en.md#security-center-and-waf) without touching production traffic.
+Only the local demo site is covered by default. [Compare HTTP 200 and 403 on the same path](docs/GUIDE.en.md#security-center-and-waf) without touching production traffic.
+
+### Runtime and audit history
+
+Open **运行与审计** and search for the backup node (备份节点). Read the timeline to see when disk use crossed the threshold, when a terminal session opened and closed and when AI insights were requested. Terminal logs omit commands and output.
+
+![Runtime summary and audit records for the backup node](docs/images/community-audit.png)
 
 ## Team operations in Professional and Enterprise
 
@@ -97,6 +107,8 @@ On a fresh installation, the script creates `CE_ADMIN_SECRET` in the project’s
 **No spare host?** Start with `--waf`, open the [local demo](http://127.0.0.1:8188/) and [test logging, blocking and a permitted request](docs/GUIDE.en.md#security-center-and-waf).
 
 ## Operations
+
+For an existing Git installation, back up your data and run `git pull --ff-only && sh scripts/start.sh --waf`. Omit `--waf` for console-only installations. Expect a brief interruption. See [upgrade checks and image rollback](docs/GUIDE.en.md#upgrades-and-rollback).
 
 The `store` volume holds hosts and audit records; the `security` volume holds incidents and policies. Back up `keys/` and `.env` separately and keep them private.
 
