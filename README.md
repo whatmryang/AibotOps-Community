@@ -1,80 +1,105 @@
-# AibotOps Community
+<h1 align="center">AibotOps Community</h1>
 
-[晋元网络](https://www.jyops.cn/) 开发的轻量 Linux 主机管理工具。面向个人和小团队，单管理员，可管理 3 台 Linux 主机。无需商业授权或 AI 账号即可使用主机管理、安全中心和 WAF。
+<p align="center">
+  <a href="README.md">简体中文</a> · <a href="README.en.md">English</a>
+</p>
 
-[三版功能对比](VERSIONS.md) · [官网介绍](https://www.jyops.cn/products/aibotops.html#pricing) · [问题反馈](https://github.com/whatmryang/AibotOps-Community/issues)
+<p align="center">
+  <a href="https://github.com/whatmryang/AibotOps-Community/actions/workflows/docker-smoke.yml"><img alt="Docker smoke test" src="https://github.com/whatmryang/AibotOps-Community/actions/workflows/docker-smoke.yml/badge.svg"></a>
+  <a href="LICENSE"><img alt="Apache 2.0" src="https://img.shields.io/badge/License-Apache%202.0-155CD5"></a>
+</p>
 
-## 社区版功能
+**用一个网页管理最多 3 台 Linux 主机。** 查看资源占用、打开 SSH 终端，在安全中心处理主机告警和网站访问事件。社区版由[晋元网络](https://www.jyops.cn/)开发，单管理员自托管，无需商业授权或 AI 账号。
 
-- SSH 密钥登录、网页交互终端与连接审计。严格校验已登记的主机公钥。
-- 每分钟采集 CPU、内存、根分区占用率，支持阈值告警、状态变化通知和恢复提醒。
-- 安全中心汇总登录失败、SSH 连接异常、主机告警和 WAF 事件。按来源和规则合并短时间内的重复事件，可筛选、确认处理。
-- 可选单站点 WAF。通过 Nginx auth_request 检查敏感路径、限制目录、IP 或 CIDR 和每分钟请求数，支持观察和拦截模式。
-- 可选飞书机器人和 AI 指标解读，默认均关闭。模型没有操作主机的工具权限。
+[一键部署](#docker-一键部署) · [接入主机](#接入第一台主机) · [体验 WAF](#体验安全中心与-waf) · [版本对比](VERSIONS.md) · [反馈问题](https://github.com/whatmryang/AibotOps-Community/issues)
 
-跨网络运维由专业版和企业版提供。服务器安装 JyRelay 客户端并能主动连接指定的中转服务后，可以接收运维任务，无需每台主机拥有公网 IP。网页 SSH 终端仍需平台能够连到登记的 SSH 地址与端口。社区版适合已有 SSH 可达网络的环境。
+## Docker 一键部署
 
-## Docker Compose 启动
-
-需要 Docker Engine、BuildKit 和 Docker Compose v2 或更高版本。以下示例用于本机 Linux 或 WSL。初次启动时为这个实例创建独立口令，妥善保管 .env 文件，不要提交到仓库。
-
-```sh
-git clone https://github.com/whatmryang/AibotOps-Community.git
-cd AibotOps-Community
-mkdir -p keys
-umask 077
-test -e .env || printf 'CE_ADMIN_SECRET=%s\n' "$(openssl rand -hex 32)" > .env
-docker compose up -d --build
-```
-
-用本机编辑器查看 .env 中的随机口令，在 [本机控制台](http://127.0.0.1:8180) 登录。默认只在回环地址提供服务。请勿把管理端口直接暴露到公网。
-
-### 启用 WAF 示例站点
-
-先按上文完成社区版构建，再执行以下命令。
+在 Linux、macOS 或 Windows 的 WSL 终端运行。需要 Git、OpenSSL、已启动的 Docker、BuildKit 和 Docker Compose v2.20 或更高版本。
 
 ```sh
-docker compose -f compose.yaml -f compose.waf.yaml up -d
+git clone --depth 1 https://github.com/whatmryang/AibotOps-Community.git && cd AibotOps-Community && sh scripts/start.sh --waf
 ```
 
-1. 打开 [本机演示站](http://127.0.0.1:8188/)，等待策略服务上线。默认观察模式只记录命中，不阻断访问。
-2. 在「安全中心与 WAF」的限制路径中填入 `/example-private`，保存并访问演示站该路径。观察模式应正常显示页面并记录事件。
-3. 切换到拦截模式并保存，再访问该路径应返回 HTTP 403。普通路径仍可访问。验证后可切回观察模式。
-4. 默认只保护示例站。要接入自己的站点，在独立测试环境中编辑 `waf/site.conf`，保留内部校验与 auth_request，将示例站的 root 和 try_files 替换为固定可信的上游地址。先观察日志、核对来源地址及业务路径，再决定是否拦截。
+1. 等终端打印控制台地址。在本机用编辑器打开项目目录下的 `.env`，复制 `CE_ADMIN_SECRET=` 后的随机口令。
+2. 打开 [管理控制台](http://127.0.0.1:8180)，使用口令登录。首次启动时主机列表为空，可先访问 [WAF 演示站](http://127.0.0.1:8188/)。
+3. 以后在仓库目录运行 `sh scripts/start.sh --waf` 即可重新构建和启动。只需要控制台时，首次安装可省略 `--waf`。
 
-网关仅按其直接看到的对端地址计数。经过 NAT 或前置代理时，多个用户可能共用同一地址。频率限制按自然分钟计数，重启会清空计数。策略服务不可用会导致网关请求失败。社区版不检查完整请求体，不提供全量主机入侵检测。不要在生产网络直接套用演示配置。
+> [启动脚本](scripts/start.sh)仅在没有现成的 `.env` 且未设置环境变量 `CE_ADMIN_SECRET` 时生成口令。不要分享或提交该文件。两个端口默认只监听本机回环地址，远程部署请通过受控通道访问，勿将管理端口直接开放到公网。
 
-### 其他构建方式
+## 接入第一台主机
 
-如 Docker 无法下载 Node 镜像，可在本机使用 Node 22 和 npm 预先编译前端。Linux x86_64 环境也可将匹配 Python 3.11 的可信依赖 wheel 放在 backend/wheels 中离线安装。
+![主机概览，三台 Linux 示例主机中备份节点的磁盘使用率达到 92%](docs/images/hosts.png)
+
+*本文截图来自实际运行的社区版。主机和采样数据由隔离的 SSH 测试服务提供，WAF 事件来自本地演示站。图中备份节点的磁盘使用率为 92%，超过了 90% 的告警阈值。*
+
+1. 确认部署容器能连到主机的 SSH 地址与端口。在目标主机给低权限运维账号配置专用公钥。把对应的非交互式私钥放到部署目录，如 `keys/ops_demo`。文件名仅用英文字母、数字、下划线和短横线，首字符不能是短横线。
+2. 通过可信渠道核对主机公钥，写入 `keys/known_hosts`。非标准端口使用 `[主机]:端口` 格式。确保容器用户 UID 10001 能读取这两个文件，避免向其他用户开放私钥读取权限。
+3. 点击 **添加主机**，填写名称、地址、端口、用户名和密钥文件名（如 `ops_demo`）。保存后点 **采集**，检查 CPU、内存、根分区占用率。之后约每分钟自动采集，三项指标共用一个阈值，默认 90%。状态变化会记录告警或恢复。
+
+### 网页 SSH 终端
+
+点击主机卡片的 **终端**，可用所填账号的权限排查问题。服务端校验主机公钥，拒绝未知指纹。私钥留在部署端，浏览器只提交文件名。基础审计记录连接起止，不保存终端输入输出。
+
+![在浏览器终端中查看演示容器的系统版本、Python 版本和目录](docs/images/terminal.png)
+
+## 体验安全中心与 WAF
+
+安全中心集中展示登录失败、SSH 连接异常、主机告警和 WAF 事件。短时间内重复命中会按来源和规则合并。可按类型筛选，只查看待处理事件，核对后点击 **确认处理**。
+
+![安全中心合并同类访问事件，展示观察和拦截结果以及单站点 WAF 策略](docs/images/security.png)
+
+**用一条路径验证两种模式**
+
+1. 打开 **安全中心与 WAF**，确认策略服务在线。在「限制路径」填入 `/example-private`，保持默认的「观察并记录」，保存策略。
+2. 访问[演示路径](http://127.0.0.1:8188/example-private)。页面正常打开，刷新事件可看到「仅记录」。
+3. 切换到「拦截并记录」并保存。再次访问同一路径会返回 HTTP 403，[演示首页](http://127.0.0.1:8188/)仍可访问。体验后可切回观察模式。
+
+<details>
+<summary>接入自己的站点前请阅读</summary>
+
+单站点 WAF 默认只作用于演示站。它通过 Nginx `auth_request` 检查敏感文件、路径前缀、IP / CIDR 和访问频率。请在独立测试环境调整 [waf/site.conf](waf/site.conf)，保留内部校验，将示例静态站替换为固定可信的上游，先观察再启用拦截。
+
+网关按直接对端地址、自然分钟计数，重启清空计数。经过代理或 NAT 时，多人可能共用同一地址。策略服务不可用时网关请求会失败。社区版不检查完整请求体，也不提供全量主机入侵检测。
+
+</details>
+
+## 日常维护
+
+| 操作 | 在仓库目录运行 |
+| --- | --- |
+| 查看服务状态 | `docker compose -f compose.yaml -f compose.waf.yaml ps` |
+| 查看控制台日志 | `docker compose logs --tail 100 community` |
+| 停止含演示站的服务，保留数据卷 | `docker compose -f compose.yaml -f compose.waf.yaml down` |
+| 重新构建并启动 | `sh scripts/start.sh --waf` |
+
+<details>
+<summary>端口、登录、飞书与 AI 配置</summary>
+
+修改 `.env` 后重新运行启动脚本。飞书与 AI 默认关闭。
+
+- **端口**　修改 `CE_PORT` 时同步调整 `CE_ORIGIN`，例如 `http://127.0.0.1:8280`。演示站端口由 `CE_WAF_PORT` 指定。反向代理需保留 Host 和 WebSocket 升级头，`CE_ORIGIN` 应为浏览器使用的 HTTPS 源，不带路径。
+- **账号与审计**　自定义口令至少用 24 位随机 ASCII 字符。会话保存在页面内存中，有效期一小时。新登录会使旧会话失效。审计保留最近 5000 项，页面展示最近 80 项。移除主机前先断开终端。
+- **飞书**　`CE_FEISHU` 填自定义机器人 Webhook。通知包含主机名及变化后的状态，启用前请核对接收范围。
+- **AI 解读**　填写兼容 Chat Completions 的完整 HTTPS 地址 `CE_MODEL_URL`、模型名 `CE_MODEL` 和密钥 `CE_MODEL_KEY`。点击解读时才发送三项资源占用率，可能产生第三方费用。模型没有主机操作权限。
+
+</details>
+
+<details>
+<summary>预构建前端与本地测试</summary>
+
+Docker 无法拉取 Node 镜像时，可在本机用 Node.js 22 和 npm 构建前端。Linux x86_64 可将匹配 Python 3.11 的可信依赖 wheel 放入 `backend/wheels/` 供离线安装。
 
 ```sh
-(cd frontend && npm ci && npm run build)
-docker compose build --build-arg FRONTEND=prebuilt community
-docker compose up -d --no-build
+(cd frontend && npm ci && npm run build) && sh scripts/start.sh --waf --prebuilt
 ```
 
-停止含示例站的服务可执行 `docker compose -f compose.yaml -f compose.waf.yaml down`，默认保留数据卷。容器使用 UID 10001。口令至少 24 位随机 ASCII 字符，管理会话有效期一小时，保存在页面内存中。新登录会使旧会话失效。
+使用 Python 3.11 安装 [后端依赖](backend/requirements.txt) 后执行 `python test_smoke.py`。测试使用临时 SSH 服务、临时密钥和模拟模型。[容器集成测试](test_compose.py)会修改策略，仅在独立演示实例上运行。提交问题前请移除主机地址、密钥、令牌和客户信息。
 
+</details>
 
+## 版本与许可
 
-## SSH 与数据
+社区版按 [Apache 2.0](LICENSE) 发布，参见 [NOTICE](NOTICE)。专业版和企业版为独立商业软件，均支持通过 JyRelay 跨网络执行运维任务。服务器需主动连通指定中转服务，无需独立公网 IP。网页终端仍需平台能够连接登记的 SSH 地址和端口。社区版数据不提供向商业版自动迁移。
 
-
-1. 在 keys 目录放置专用 SSH 密钥文件，文件名只用英文、数字、短横线和下划线。给专用账户最小必要权限。社区版只支持无需交互输入的密钥。
-2. 将带外核验的 SSH 服务端公钥写入 keys/known_hosts，非标准端口使用 [主机]:端口 格式。未知指纹会被拒绝。不要上传密钥，也不要把整个用户 SSH 目录挂入容器。
-3. 添加主机时填写密钥文件名，浏览器不接收私钥。SSH 网页终端具有所填账户的实际操作权限。基础审计记录连接起止，不记录终端输入输出。审计保留最近 5000 项，界面展示最近 80 项。
-4. 每轮等待一分钟后依次采集 CPU、内存和根分区占用率。主机的三项指标共用一个阈值，默认 90%。状态变化记录告警或恢复。默认不向外部发送。
-
-## 可选配置
-
-- CE_FEISHU 支持自定义机器人 Webhook。启用后仅推送主机名与变化后的状态，部署前确认接收范围。
-- CE_MODEL_URL 为兼容 Chat Completions 的完整 HTTPS 地址，另配 CE_MODEL、CE_MODEL_KEY。主动点击解读会提交三项资源占用率并可能产生模型费用。模型无执行通道。
-- 反向代理需保留 Host 和 WebSocket 升级头，并将 CE_ORIGIN 设为浏览器所用 HTTPS 源，末尾不加路径。仅在受控网络使用。
-- 修改或删除主机需先断开终端。测试库与商业库之间不提供自动迁移。
-
-## 验证与许可
-
-本地 Python 3.11 环境可安装 backend/requirements.txt 并运行 `python test_smoke.py`。测试使用临时 SSH 服务、临时密钥和模拟模型。容器集成测试 test_compose.py 会改变策略，只能在单独的演示实例运行。报告问题时请删除主机地址、密钥、令牌和客户信息。
-
-本社区版按 [Apache License 2.0](LICENSE) 发布，参见 [NOTICE](NOTICE)。专业版与企业版为独立商业软件。
+[三版功能对比](VERSIONS.md) · [官网产品页](https://www.jyops.cn/products/aibotops.html#pricing)
