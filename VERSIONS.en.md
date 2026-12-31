@@ -65,8 +65,8 @@ Community manages Linux hosts reachable over SSH. Professional and Enterprise ad
 | **Thresholds**<br>On Community, a reading at or above the shared threshold triggers an alert. | One per host | Per metric | Per metric |
 | **Notification noise**<br>Community does not repeat a notification for an unchanged state. | State changes | Silences and maintenance windows | Silences and maintenance windows |
 | **Feishu**<br>Notify the configured group of the host name and new state. The first healthy sample is silent. | Bot webhook | Supported | Supported |
-| **Email, WeCom, DingTalk**<br>Select the channels used by the on-call team and verify recipients. | — | Yes | Yes |
-| **SMS**<br>Configure a messaging provider. Provider fees are separate. | — | Provider required | Provider required |
+| **WeCom, DingTalk, email and generic webhooks**<br>Connect group bots, SMTP or a JSON endpoint. Check [delivery status and retries](README.en.md#alert-channels). | — | Yes | Yes |
+| **SMS**<br>Use Alibaba Cloud or Tencent Cloud with a sender signature, template and recipient numbers. Route initial alerts or escalations to SMS. Provider fees apply. | — | Provider required | Provider required |
 | **Escalation and rotations**<br>Route alerts to the current shift and define when to escalate. | — | Yes | Yes |
 | **Log keywords**<br>Watch service logs for recurring errors or timeouts. | — | Yes | Yes |
 | **Baselines and custom metrics**<br>Account for workload patterns and service-specific metrics alongside fixed thresholds. | — | Yes | Yes |

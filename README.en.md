@@ -1,17 +1,19 @@
 ![AibotOps Community Edition • AI-assisted operations and security](docs/images/aibotops-community.png)
 
-[简体中文](README.md) · [Assets](#assets-and-connections) · [Cross-network operations](#cross-network-operations) · [Capabilities](#capabilities) · [Community screenshots](#community-in-action) · [Editions](VERSIONS.en.md) · [Docker quick start](#docker-quick-start) · [Product site](https://www.jyops.cn/en/products.html#aibotops)
+[简体中文](README.md) · [Assets](#assets-and-connections) · [Cross-network operations](#cross-network-operations) · [Alert channels](#alert-channels) · [Capabilities](#capabilities) · [Community screenshots](#community-in-action) · [Editions](VERSIONS.en.md) · [Docker quick start](#docker-quick-start) · [Product site](https://www.jyops.cn/en/products.html#aibotops)
 
 # AibotOps · AI-assisted operations and security
 
 **Manage Linux and Windows servers, databases, switches and routers from one console.** [JYOps](https://www.jyops.cn/en/) built AibotOps to bring inventory, monitoring, alerting, security, AI diagnostics and automated jobs together. Organize assets across data centers, cloud environments and branch offices. Use JyRelay to deliver tasks to servers on private networks.
+
+**Alert channels include Feishu, WeCom, DingTalk, SMS, email and generic webhooks.** A rule can notify a team chat first and escalate to the on-call lead by SMS if nobody acknowledges the alert. [See channel availability by edition](#alert-channels).
 
 Suppose a branch reports slow checkout transactions. An operator can check the switch uplink, review resource usage on the Windows application server and test SQL Server connectivity. Logs and recent changes help narrow down the cause. If multiple hosts need a change, the team can approve the plan, test it on one host and check the service before releasing the next batch.
 
 | Edition | Designed for | Key capabilities |
 | --- | --- | --- |
 | **Community · this repository** | One administrator and up to three Linux hosts | Direct SSH, metric trends, Feishu alerts, AI insights, a browser terminal, audit history and a single-site WAF. [Deploy with Docker](#docker-quick-start). |
-| **Professional** | Teams operating multiple sites, cloud servers and branch networks | Windows, databases and network devices, JyRelay tasks, centralized monitoring, inspections, security response, automation and approvals. |
+| **Professional** | Teams operating multiple sites, cloud servers and branch networks | Windows, databases and network devices, JyRelay tasks, multi-channel alerts and escalation, inspections, security response, automation and approvals. |
 | **Enterprise** | Organizations with several departments or service providers with multiple clients | Professional capabilities plus tenant isolation, discovery on authorized networks, per-organization AI quotas and custom branding. |
 
 Professional and Enterprise are separately licensed for private deployment. [Compare 53 capabilities, licensing and support terms](VERSIONS.en.md).
@@ -37,13 +39,29 @@ Teams can organize assets by group, tag and location, then import or export CSV 
 
 Interactive access uses separate routes. Browser SSH needs a path from the platform to the registered SSH address and port, such as a private link or a tunnel. RDP needs a route from the operator’s computer to the desktop. SNMP and direct database checks need their own network paths. [Choose a connection method](VERSIONS.en.md#cross-network-access).
 
+## Alert channels
+
+**Community** sends host alerts and recovery notices through a [Feishu group bot](docs/GUIDE.en.md#operations). It reports the first abnormal reading, changes in the problem and recovery. **Professional and Enterprise** support every channel below and allow separate destinations for the initial alert and escalation.
+
+| Channel | Setup and use |
+| --- | --- |
+| **Feishu, WeCom and DingTalk** | Send messages to a group bot webhook. Professional and Enterprise support optional signing for Feishu and DingTalk. |
+| **SMS** | Connect Alibaba Cloud or Tencent Cloud SMS with a sender signature, template and recipient numbers. Useful for overnight incidents and urgent escalations. Provider fees apply. |
+| **Email** | Configure SMTP and a recipient mailbox for handovers and archiving. |
+| **Generic webhook** | Send JSON messages with `title` and `text` fields to an internal notification service. |
+
+**Escalation** and **delivery retries** address two different situations.
+
+- **Nobody acknowledges an alert.** For example, set a ten-minute escalation interval. If the problem persists without acknowledgement, the configured escalation channel receives reminders up to the rule’s limit. Acknowledgement or recovery stops escalation.
+- **A channel rejects a message.** The delivery log shows the error and next retry time. Automatic retries use successive delays of 1, 5 and 15 minutes. An operator can resend after retries end. Channel acceptance alone does not confirm that an operator saw the alert.
+
 ## Capabilities
 
 These team workflows apply to Professional and Enterprise. [See the open-source Community UI](#community-in-action) for what ships here.
 
 | Work | How it works |
 | --- | --- |
-| [Monitoring and alerts](VERSIONS.en.md#monitoring-and-alerts) | Review fleet health, trends, dynamic baselines, custom signals, log keywords and service probes. Use maintenance windows, on-call schedules and escalation rules to route alerts through Feishu, WeCom, DingTalk, email or configured SMS. |
+| [Monitoring and alerts](VERSIONS.en.md#monitoring-and-alerts) | Review fleet health, trends, dynamic baselines, custom signals, log keywords and service probes. Use maintenance windows, temporary silences and on-call schedules to limit noise and [route notifications](#alert-channels). |
 | [AI diagnostics](VERSIONS.en.md#ai-and-operations) | Connect a hosted or local model. Review incident timelines, inspection findings, logs and internal runbooks. Approve a proposed action, run it with authorization and check the service again. |
 | [Security Center and WAF](VERSIONS.en.md#security-center-and-waf) | Review host sensor and web events together. Manage OpenResty rules, allowlists, denylists and request flood controls by site. Track findings through remediation review and verification. |
 | [Jobs and approvals](#team-operations-in-professional-and-enterprise) | Save scripts, schedule routine jobs or run commands on selected hosts. Apply risk-based approvals, inspect per-host output and pause or revert a failed rollout. |
