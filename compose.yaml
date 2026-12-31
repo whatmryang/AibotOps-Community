@@ -15,6 +15,10 @@ services:
       CE_ADMIN_SECRET: ${CE_ADMIN_SECRET:?请先设置随机管理口令}
       CE_ORIGIN: ${CE_ORIGIN:-http://127.0.0.1:8180}
       CE_FEISHU: ${CE_FEISHU:-}
+      CE_FEISHU_SECRET: ${CE_FEISHU_SECRET:-}
+      CE_WECOM: ${CE_WECOM:-}
+      CE_DINGTALK: ${CE_DINGTALK:-}
+      CE_DINGTALK_SECRET: ${CE_DINGTALK_SECRET:-}
       CE_MODEL_URL: ${CE_MODEL_URL:-}
       CE_MODEL: ${CE_MODEL:-}
       CE_MODEL_KEY: ${CE_MODEL_KEY:-}

@@ -12,7 +12,7 @@ Suppose a branch reports slow checkout transactions. An operator can check the s
 
 | Edition | Designed for | Key capabilities |
 | --- | --- | --- |
-| **Community · this repository** | One administrator and up to three Linux hosts | Direct SSH, metric trends, Feishu alerts, AI insights, a browser terminal, audit history and a single-site WAF. [Deploy with Docker](#docker-quick-start). |
+| **Community · this repository** | One administrator and up to three Linux hosts | Direct SSH, metric trends, Feishu / WeCom / DingTalk alerts, AI insights, a browser terminal, audit history and a single-site WAF. [Deploy with Docker](#docker-quick-start). |
 | **Professional** | Teams operating multiple sites, cloud servers and branch networks | Windows, databases and network devices, JyRelay tasks, multi-channel alerts and escalation, inspections, security response, automation and approvals. |
 | **Enterprise** | Organizations with several departments or service providers with multiple clients | Professional capabilities plus tenant isolation, discovery on authorized networks, per-organization AI quotas and custom branding. |
 
@@ -41,19 +41,21 @@ Interactive access uses separate routes. Browser SSH needs a path from the platf
 
 ## Alert channels
 
-**Community** sends host alerts and recovery notices through a [Feishu group bot](docs/GUIDE.en.md#operations). It reports the first abnormal reading, changes in the problem and recovery. **Professional and Enterprise** support every channel below and allow separate destinations for the initial alert and escalation.
+**Community 0.3** sends host alerts and recoveries to Feishu, WeCom and DingTalk group bots. Configure one group per channel and enable any combination of the three. [Set up group bots](docs/GUIDE.en.md#group-bot-setup).
+
+**Professional and Enterprise** support every channel below and allow separate destinations for the initial alert and escalation.
 
 | Channel | Setup and use |
 | --- | --- |
-| **Feishu, WeCom and DingTalk** | Send messages to a group bot webhook. Professional and Enterprise support optional signing for Feishu and DingTalk. |
+| **Feishu, WeCom and DingTalk** | Send messages to a group bot webhook. All editions support optional signing for Feishu and DingTalk. |
 | **SMS** | Connect Alibaba Cloud or Tencent Cloud SMS with a sender signature, template and recipient numbers. Useful for overnight incidents and urgent escalations. Provider fees apply. |
 | **Email** | Configure SMTP and a recipient mailbox for handovers and archiving. |
 | **Generic webhook** | Send JSON messages with `title` and `text` fields to an internal notification service. |
 
 **Escalation** and **delivery retries** address two different situations.
 
-- **Nobody acknowledges an alert.** For example, set a ten-minute escalation interval. If the problem persists without acknowledgement, the configured escalation channel receives reminders up to the rule’s limit. Acknowledgement or recovery stops escalation.
-- **A channel rejects a message.** The delivery log shows the error and next retry time. Automatic retries use successive delays of 1, 5 and 15 minutes. An operator can resend after retries end. Channel acceptance alone does not confirm that an operator saw the alert.
+- **Nobody acknowledges an alert (Professional and Enterprise).** For example, set a ten-minute escalation interval. If the problem persists without acknowledgement, the configured escalation channel receives reminders up to the rule’s limit. Acknowledgement or recovery stops escalation.
+- **A channel rejects a message (all editions).** The delivery log shows the error and next retry time. Automatic retries use successive delays of 1, 5 and 15 minutes. An operator can resend after retries end. Channel acceptance alone does not confirm that an operator saw the alert.
 
 ## Capabilities
 
@@ -68,7 +70,7 @@ These team workflows apply to Professional and Enterprise. [See the open-source 
 | [Inspections and reporting](VERSIONS.en.md#ai-and-operations) | Run OS, database, middleware or security baseline templates. Summarize inventory, alerts, findings and shifts in PDF reports for handover and customer review. |
 | [Access and audit](VERSIONS.en.md#audit-collaboration-and-delivery) | Separate viewing, execution and approval permissions. Trace jobs to audit events and replay recorded sessions with permission. Enterprise also separates assets and data by organization. |
 
-> **Community v0.2.0** adds host editing, 60 samples per host, linked incidents and notes, audit search, WAF policy rollback and Docker upgrade checks. [Upgrade and rollback guide](docs/GUIDE.en.md#upgrades-and-rollback).
+> **Community v0.3.0** adds WeCom and DingTalk group bots, optional Feishu and DingTalk signing, per-channel delivery tracking, automatic retries and manual resend. Existing Feishu settings still work. [Upgrade and rollback guide](docs/GUIDE.en.md#upgrades-and-rollback).
 
 ## Community in action
 
@@ -88,7 +90,7 @@ The three cards show CPU, memory and root filesystem trends respectively. The ba
 
 ![Three metric trends and a sample AI response for a backup host over its disk threshold](docs/images/community-observe.png)
 
-- **Notifications**　Collection runs about once a minute. Feishu can notify you on the first abnormal reading, a change in the problem or recovery. An unchanged state generates no repeat messages.
+- **Notifications**　Collection runs about once a minute. Configured bots can notify you on the first abnormal reading, a change in the problem or recovery. An unchanged state generates no repeat messages.
 - **AI insights**　Click **AI 解读** to share only the three utilization percentages with your configured model. Failed or stale samples are excluded. The model cannot execute commands.
 - **Verification**　Open the [browser terminal](docs/GUIDE.en.md#browser-ssh-terminal), check the root filesystem with `df -h /` and verify the mount for your backup directory. Sample again after taking action.
 
@@ -113,6 +115,14 @@ Only the local demo site is covered by default. [Compare HTTP 200 and 403 on the
 Open **运行与审计** and search for the backup node (备份节点). Read the timeline to see when disk use crossed the threshold, when a terminal session opened and closed and when AI insights were requested. Terminal logs omit commands and output.
 
 ![Runtime summary and audit records for the backup node](docs/images/community-audit.png)
+
+### Notification delivery
+
+Open **告警通知** and filter by channel or delivery status. The example shows simulated receipts for a single disk alert. Feishu accepted the message, WeCom returned HTTP 403 and DingTalk is waiting to retry. Fix the issue and resend to WeCom without repeating the alert in the other groups.
+
+![Three bot configurations and independent delivery records with simulated receipts](docs/images/community-delivery.png)
+
+**发送测试** sends a real message to the selected group after confirmation. Check the group before resending if a receipt may have been lost. Earlier messages cannot be resent after the host state or destination changes.
 
 ## Team operations in Professional and Enterprise
 
@@ -169,7 +179,7 @@ For an existing Git installation, back up your data and run `git pull --ff-only 
 
 The `store` volume holds hosts and audit records; the `security` volume holds incidents and policies. Back up `keys/` and `.env` separately and keep them private.
 
-[Setup and troubleshooting](docs/GUIDE.en.md) · [AI and Feishu](docs/GUIDE.en.md#operations) · [Local tests](test_smoke.py) · [Docker integration tests](.github/workflows/docker-smoke.yml) · [Report an issue](https://github.com/whatmryang/AibotOps-Community/issues)
+[Setup and troubleshooting](docs/GUIDE.en.md) · [AI and notifications](docs/GUIDE.en.md#operations) · [Local tests](test_smoke.py) · [Docker integration tests](.github/workflows/docker-smoke.yml) · [Report an issue](https://github.com/whatmryang/AibotOps-Community/issues)
 
 ## Editions and license
 

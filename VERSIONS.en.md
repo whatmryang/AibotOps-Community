@@ -64,8 +64,8 @@ Community manages Linux hosts reachable over SSH. Professional and Enterprise ad
 | **CPU, memory, root filesystem**<br>Check the sample time. Community reports the root filesystem, not every mount. | About once a minute, with 60 samples and failure hints per host | History across hosts | History across hosts |
 | **Thresholds**<br>On Community, a reading at or above the shared threshold triggers an alert. | One per host | Per metric | Per metric |
 | **Notification noise**<br>Community does not repeat a notification for an unchanged state. | State changes | Silences and maintenance windows | Silences and maintenance windows |
-| **Feishu**<br>Notify the configured group of the host name and new state. The first healthy sample is silent. | Bot webhook | Supported | Supported |
-| **WeCom, DingTalk, email and generic webhooks**<br>Connect group bots, SMTP or a JSON endpoint. Check [delivery status and retries](README.en.md#alert-channels). | — | Yes | Yes |
+| **Feishu, WeCom and DingTalk**<br>Per-channel receipts, retries and manual resend. Feishu and DingTalk support signing. | [One group per bot type](docs/GUIDE.en.md#group-bot-setup) | Rule-based routing | Rule-based routing |
+| **Email and generic webhooks**<br>Connect SMTP or a JSON endpoint. Check [delivery status and retries](README.en.md#alert-channels). | — | Yes | Yes |
 | **SMS**<br>Use Alibaba Cloud or Tencent Cloud with a sender signature, template and recipient numbers. Route initial alerts or escalations to SMS. Provider fees apply. | — | Provider required | Provider required |
 | **Escalation and rotations**<br>Route alerts to the current shift and define when to escalate. | — | Yes | Yes |
 | **Log keywords**<br>Watch service logs for recurring errors or timeouts. | — | Yes | Yes |

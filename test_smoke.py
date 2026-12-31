@@ -54,11 +54,17 @@ with tempfile.TemporaryDirectory() as temp:
     folder=Path(temp)
     admin=secrets.token_urlsafe(36)
     os.environ.update(CE_DATA=temp,CE_KEYS=temp,CE_SECURITY_DIR=temp,CE_ADMIN_SECRET=admin,CE_ORIGIN=origin,CE_FEISHU='',CE_MODEL_URL='',CE_MODEL_KEY='',CE_MODEL='')
-    import main
+    import main,delivery,httpx
+    from urllib.parse import parse_qs,urlsplit
+    # Do not start workers with any inherited notification settings.
+    main.bots.update({k:delivery.Bot(k,'') for k in delivery.NAMES})
     port=standin(folder)
     host=dict(name='测试',username='ops',address='127.0.0.1',port=port,identity='demo',threshold=90)
     with TestClient(main.app,base_url=origin,headers={'origin':origin}) as c:
         assert c.get('/api/status').status_code==401
+        assert c.get('/api/deliveries').status_code==401
+        assert c.post('/api/deliveries/test/wecom').status_code==401
+        assert c.post('/api/deliveries/1/resend',json={'attempts':1}).status_code==401
         assert c.post('/api/login',json={'secret':admin},headers={'origin':'https://example.invalid'}).status_code==403
         key=c.post('/api/login',json={'secret':admin}).json()['access']
         c.headers['Authorization']='Bearer '+key
@@ -67,16 +73,68 @@ with tempfile.TemporaryDirectory() as temp:
             assert c.post('/api/hosts',json=host|{'port':port if i==0 else i+100}).status_code==200
         assert c.post('/api/hosts',json=host|{'port':104}).status_code==409
         assert c.get('/api/orgs').status_code==404
-        with patch.object(main,'notify') as n:
+        assert c.post('/api/deliveries/test/wecom').status_code==409
+        base='/api/deliveries'
+        fake={'feishu':delivery.Bot('feishu','https://open.feishu.cn/open-apis/bot/v2/hook/demo-marker','example-key'),
+              'wecom':delivery.Bot('wecom','https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=demo-marker'),
+              'dingtalk':delivery.Bot('dingtalk','https://oapi.dingtalk.com/robot/send?access_token=demo-marker','example-key')}
+        def items(q=''):
+            r=c.get(base+q)
+            assert r.status_code==200 and not any(x in r.text for x in ('demo-marker','example-key','destination','private_marker'))
+            return r.json()['items']
+        with patch.dict(main.bots,fake),patch.object(httpx,'post') as post:
+            assert delivery.send(delivery.Bot('wecom',fake['wecom'].url+'&key=bad'),'x')[0]
+            assert delivery.send(delivery.Bot('dingtalk','https://example.invalid/'),'x')[0]
+            assert not post.called
             assert c.post('/api/hosts/1/sample').json()['state']=='磁盘超限'
             h=c.get('/api/status').json()['hosts'][0]
             assert h['facts']==dict(cpu=60,mem=34.2,disk=92)
             with patch.object(main,'read_metrics',return_value=h['facts']):
                 c.post('/api/hosts/1/sample')
-                assert n.call_count==1
+                assert len(items())==3 and not post.called
+            post.return_value=httpx.Response(200,json={'code':0})
+            delivery.dispatch(main.db,fake['feishu'])
+            body=post.call_args.kwargs['json']
+            assert body['msg_type']=='text' and '磁盘超限' in body['content']['text']
+            assert body['sign']==delivery.signature(body['timestamp']+'\nexample-key','')
+            post.return_value=httpx.Response(200,json={'errcode':0})
+            delivery.dispatch(main.db,fake['dingtalk'])
+            params=parse_qs(urlsplit(post.call_args.args[0]).query)
+            assert params['sign']==[delivery.signature('example-key',params['timestamp'][0]+'\nexample-key')]
+            assert not post.call_args.kwargs['follow_redirects'] and not post.call_args.kwargs['trust_env']
+            post.return_value=httpx.Response(200,json={'errcode':40001,'errmsg':'private_marker'})
+            for delay in (60,300,900,None):
+                delivery.dispatch(main.db,fake['wecom'])
+                r=items('?kind=wecom')[0]
+                if delay:
+                    assert r['status']=='retry' and r['due']-r['updated']==delay
+                    with main.db() as db:db.execute('UPDATE deliveries SET due=0 WHERE status="retry"')
+            assert post.call_args.kwargs['json']['msgtype']=='text'
+            assert r['can_resend'] and r['attempts']==4 and len(items('?status=sent'))==2
+            path=base+'/'+str(r['id'])+'/resend'
+            assert c.post(path,json={'attempts':3}).status_code==409
+            assert c.post(path,json={'attempts':4}).status_code==200
+            assert c.post(path,json={'attempts':4}).status_code==409
+            post.return_value=httpx.Response(200,json={'errcode':0})
+            delivery.dispatch(main.db,fake['wecom'])
+            assert len(items('?status=sent'))==3 and post.call_count==7
             with patch.object(main,'read_metrics',return_value=dict(cpu=33,mem=14,disk=30)):
                 c.post('/api/hosts/1/sample')
-                assert n.call_count==2 and n.call_args.args[1]=='正常'
+                assert len(items('?status=queued'))==3 and items()[0]['state']=='正常'
+            post.side_effect=httpx.TimeoutException('private_marker')
+            delivery.dispatch(main.db,fake['wecom'])
+            assert len(items('?status=retry'))==1
+            with patch.object(main,'read_metrics',return_value=h['facts']):main.sample(1)
+            assert len(items('?status=obsolete'))==3
+            assert c.post(base+'/test/wecom').status_code==200
+            assert c.post(base+'/test/wecom').status_code==429
+            delivery.dispatch(main.db,delivery.Bot('wecom',fake['wecom'].url+'-new'))
+            assert len(items('?status=obsolete'))==4 and post.call_count==8
+            with main.db() as db:
+                db.execute("UPDATE deliveries SET status='sending' WHERE status='queued'")
+                delivery.init(db)
+            assert items('?status=failed') and '未知' in items('?status=failed')[0]['error']
+            print('PASS three channels, signature fields, dedup, partial rejection, 3 retries, manual resend, recovery, obsolete jobs, redaction and restart')
         assert c.post('/api/hosts/1/explain').status_code==409
         with patch.object(main,'URL','https://example.invalid/chat'),patch.object(main,'MODEL','mock'),patch.object(main,'APIKEY','mock'),patch.object(main.httpx,'post') as p:
             p.return_value.json.return_value={'choices':[{'message':{'content':'正常'}}]}
@@ -126,4 +184,26 @@ with tempfile.TemporaryDirectory() as temp:
         with main.db() as db:assert not db.execute('SELECT 1 FROM samples').fetchone()
         assert c.post('/api/logout').status_code==200 and c.get('/api/status').status_code==401
         print('OK auth, host cap, edit conflicts, sample history, alert recovery, stale AI guard, SSH+WS, audit, incident notes, logout')
+
+    # Exercise real lifespan workers with all outbound sends replaced, even on startup.
+    def receipt(url, **kwargs):
+        if 'qyapi.weixin' in url:
+            return httpx.Response(403, json={'errmsg':'private_marker'})
+        return httpx.Response(200, json={'code':0,'errcode':0})
+
+    with patch.dict(main.bots,fake),patch.object(httpx,'post',side_effect=receipt) as post:
+        with main.db() as db:
+            db.execute('DELETE FROM deliveries')
+            delivery.enqueue(db, fake.values(), None, '这是一条测试消息', int(time.time()))
+        with TestClient(main.app,base_url=origin,headers={'origin':origin}) as c:
+            token=c.post('/api/login',json={'secret':admin}).json()['access']
+            c.headers['Authorization']='Bearer '+token
+            deadline=time.monotonic()+8
+            while time.monotonic()<deadline:
+                rows=items()
+                if len(rows)==3 and all(r['status'] in ('sent','failed') for r in rows):break
+                time.sleep(.05)
+            assert {r['kind']:r['status'] for r in rows}=={'feishu':'sent','wecom':'failed','dingtalk':'sent'}
+            assert post.call_count==3
+            print('PASS durable queue on restart and independent background workers')
 

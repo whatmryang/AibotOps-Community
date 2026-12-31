@@ -22,12 +22,14 @@ def hit(path,status=200):
     if status==200:assert b'AibotOps Community' in content
 
 assert b'AibotOps' in request('/')
-assert request('/api/health')=={'ok':True,'version':'0.2.0'}
+assert request('/api/health')=={'ok':True,'version':'0.3.0'}
+request('/api/deliveries',status=401)
 request('/api/audit',status=401)
 request('/api/security',status=401)
 request('/api/login',{'secret':'incorrect'},401)
 headers['Authorization']='Bearer '+request('/api/login',{'secret':os.environ['CE_ADMIN_SECRET']})['access']
 assert request('/api/status')['edition']=='community'
+assert [x['kind'] for x in request('/api/deliveries')['channels']]==['feishu','wecom','dingtalk']
 assert request('/api/security')['connected']
 assert request('/api/security?category=%E7%99%BB%E5%BD%95')['events']
 assert not request('/api/status')['hosts']

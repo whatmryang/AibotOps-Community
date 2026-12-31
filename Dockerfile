@@ -16,7 +16,7 @@ COPY backend/requirements.txt .
 RUN --mount=type=bind,source=backend,target=/src \
     if [ -d /src/wheels ]; then pip install --no-index --find-links /src/wheels -r requirements.txt; else pip install --no-cache-dir --retries 5 --timeout 90 -r requirements.txt; fi
 RUN useradd -u 10001 -M ops && mkdir data security && chown ops data security
-COPY backend/main.py backend/metrics.py backend/guard.py backend/
+COPY backend/main.py backend/metrics.py backend/guard.py backend/delivery.py backend/
 COPY --from=assets /web/dist frontend/dist/
 USER 10001
 EXPOSE 8180

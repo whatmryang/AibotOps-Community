@@ -10,8 +10,9 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from metrics import parse_metrics
 import guard
+import delivery
 
-VERSION='0.2.0'
+VERSION='0.3.0'
 started=int(time.time())
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -22,7 +23,7 @@ ADMIN=os.getenv('CE_ADMIN_SECRET','')
 URL=os.getenv('CE_MODEL_URL','')
 MODEL=os.getenv('CE_MODEL','')
 APIKEY=os.getenv('CE_MODEL_KEY','')
-HOOK=os.getenv('CE_FEISHU','')
+bots=delivery.configured()
 sessions={}
 attempts={}
 busy=Lock()
@@ -69,6 +70,11 @@ async def lifetime(app):
             c.execute('ALTER TABLE hosts ADD COLUMN revision INTEGER NOT NULL DEFAULT 1')
         if 'threshold' not in {r['name'] for r in c.execute('PRAGMA table_info(samples)')}:
             c.execute('ALTER TABLE samples ADD COLUMN threshold INTEGER')
+        delivery.init(c)
+        for bot in bots.values():
+            c.execute("""UPDATE deliveries SET status='obsolete',due=NULL,error='接收群已变更'
+                       WHERE kind=? AND destination<>? AND status IN ('queued','retry','failed')""",
+                      (bot.kind,bot.destination))
     async def loop():
         while True:
             await asyncio.sleep(60)
@@ -78,11 +84,12 @@ async def lifetime(app):
                 try:await asyncio.to_thread(sample,i,'自动')
                 except HTTPException:continue
                 except Exception:log('采集异常',str(i))
-    task=asyncio.create_task(loop())
+    tasks=[asyncio.create_task(loop())]
+    tasks.extend(asyncio.create_task(delivery.worker(db,bot)) for bot in bots.values() if bot.status!='off')
     try:yield
     finally:
-        task.cancel()
-        with suppress(asyncio.CancelledError):await task
+        for task in tasks:task.cancel()
+        await asyncio.gather(*tasks,return_exceptions=True)
         sessions.clear()
         attempts.clear()
 
@@ -103,6 +110,7 @@ def auth(req: Request):
     return key
 
 guard.register(app,auth,log)
+delivery.register(app,db,bots,auth,log)
 
 @app.get('/api/health')
 def health():
@@ -111,6 +119,7 @@ def health():
         with db() as c, guard.store() as g:
             c.execute('SELECT id FROM hosts LIMIT 1')
             c.execute('SELECT id FROM samples LIMIT 1')
+            c.execute('SELECT id FROM deliveries LIMIT 1')
             guard.policy(g)
         if not (ROOT/'frontend/dist/index.html').is_file():raise ValueError()
     except (sqlite3.Error,OSError,TypeError,ValueError):
@@ -183,7 +192,8 @@ def status(key=Depends(auth)):
             recent=c.execute('SELECT * FROM samples WHERE host=? ORDER BY id DESC LIMIT 60',(h['id'],))
             h['samples']=[dict(dict(r),facts=json.loads(r['facts'])) for r in recent]
             h['stale']=bool(h['ts'] and time.time()-h['ts']>180)
-        return dict(edition='community',version=VERSION,started=started,hosts=hosts,limit=3,ai=bool(URL and MODEL and APIKEY),feishu=bool(HOOK),
+        return dict(edition='community',version=VERSION,started=started,hosts=hosts,limit=3,ai=bool(URL and MODEL and APIKEY),
+              feishu=bots['feishu'].status=='ready',channels=[delivery.NAMES[k] for k,b in bots.items() if b.status=='ready'],
               audit=[dict(r) for r in c.execute('SELECT * FROM audit ORDER BY rowid DESC LIMIT 80')])
 
 @app.post('/api/hosts')
@@ -207,6 +217,7 @@ def update(i:int,h:HostUpdate,key=Depends(auth)):
         changed=[k for k in Host.model_fields if old[k]!=getattr(h,k)]
         if not changed:return dict(id=i)
         replace='port' in changed or 'address' in changed
+        delivery.invalidate(c,i)
         values=(h.name,h.address,h.port,h.username,h.identity,h.threshold)
         try:
             if replace:
@@ -227,6 +238,7 @@ def remove(i:int,key=Depends(auth)):
     h=get(i)
     with db() as c:
         if not c.execute('DELETE FROM hosts WHERE id=?',(i,)).rowcount:raise HTTPException(409,'主机已移除')
+        delivery.invalidate(c,i)
         c.execute('DELETE FROM samples WHERE host=?',(i,))
     log('移除主机',h['name'])
     return {'ok':True}
@@ -265,16 +277,6 @@ def read_metrics(h):
     m=parse_metrics(f'@CPU {cpu:.2f}\n'+lines[2]+'\n'+lines[3])
     return {k:m[k+'_percent'] for k in ('cpu','mem','disk')}
 
-def notify(h,state):
-    if not HOOK:return
-    try:
-        if not HOOK.startswith('https://open.feishu.cn/open-apis/bot/v2/hook/'):raise ValueError()
-        res=httpx.post(HOOK,json={'msg_type':'text','content':{'text':'AibotOps · '+h['name']+' · '+state}},timeout=6,trust_env=False)
-        res.raise_for_status()
-        j=res.json()
-        if j.get('code',j.get('StatusCode'))!=0:raise ValueError()
-    except Exception:log('飞书通知失败',h['name'])
-
 def sample(i,source='手动'):
     if not busy.acquire(False):raise HTTPException(409,'正在采集，稍后重试')
     try:
@@ -293,10 +295,11 @@ def sample(i,source='手动'):
                 raise HTTPException(409,'采集期间主机配置已变更，请重新采集')
             c.execute('INSERT INTO samples(host,ts,state,facts,hint,source,threshold) VALUES(?,?,?,?,?,?,?)',(i,now,state,payload,hint,source,h['threshold']))
             c.execute('DELETE FROM samples WHERE host=? AND id<=(SELECT id FROM samples WHERE host=? ORDER BY id DESC LIMIT 1 OFFSET 60)',(i,i))
+            if state!=h['state'] and (state!='正常' or h['state']!='未采集'):
+                delivery.enqueue(c,bots.values(),h,state,now)
         if state!=h['state']:
             log(state,h['name'])
             if state!='正常':guard.record('监控',state,h['name'],'请核查',i)
-            if state!='正常' or h['state']!='未采集':notify(h,state)
         return {'state':state}
     finally:busy.release()
 

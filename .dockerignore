@@ -2,6 +2,7 @@
 !backend/
 backend/*
 !backend/main.py
+!backend/delivery.py
 !backend/guard.py
 !backend/metrics.py
 !backend/requirements.txt
@@ -22,4 +23,5 @@ frontend/src/*
 !frontend/src/Security.vue
 !frontend/src/History.vue
 !frontend/src/Operations.vue
+!frontend/src/Delivery.vue
 

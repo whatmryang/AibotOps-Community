@@ -55,11 +55,11 @@ In this example the backup host was healthy at 20:42. At 20:43 its root filesyst
 **A sample establishes recovery. A person acknowledges an incident.** Acknowledging the event does not change a reading. A healthy sample does not clear the pending event. When collection fails, a dash means missing data, not 0% usage.
 
 <details>
-<summary>See the dashboard without AI and check when Feishu sends a notification</summary>
+<summary>See the dashboard without AI and check when bots send notifications</summary>
 
 ![Three hosts in a test environment with AI disabled. The backup host is over its disk threshold.](images/hosts.png)
 
-Each host has one shared threshold for CPU, memory and disk. A metric at or above that threshold triggers its corresponding state. With Feishu enabled, the first healthy reading is silent. An initial problem, a change in the type of problem or a recovery triggers a message containing the host name and new state.
+Each host has one shared threshold for CPU, memory and disk. A metric at or above that threshold triggers its corresponding state. With bots enabled, the first healthy reading is silent. An initial problem, a change in the type of problem or a recovery triggers a message containing the host name and new state.
 
 </details>
 
@@ -101,7 +101,7 @@ Test [waf/site.conf](../waf/site.conf) in isolation. Retain the internal authori
 | Browser | Console HTTP(S) and terminal WebSocket | The browser origin must match `CE_ORIGIN`. |
 | Console | Outbound SSH to Linux hosts | Check DNS, routing, key permissions and host identity. |
 | Nginx demo gateway | Internal authorization service | Console and gateway use separate ports. The policy service must be healthy. |
-| Optional services | Feishu receives a host name and new state. The model receives three usage percentages. | Review recipients, data boundaries and fees before enabling either. |
+| Optional services | Configured bots receive a host name and new state. The model receives three usage percentages. | Review recipients, data boundaries and fees before enabling either. |
 
 ## Upgrades and rollback
 
@@ -125,16 +125,39 @@ For console-only installations, omit `--waf` and check `docker compose ps`. Rebu
 
 Custom clients should read `GET /api/security` using an administrator session. Send the current `revision` and a complete `policy` object to `POST /api/security/policy`. Send `revision` to `POST /api/security/rollback`. To acknowledge an incident, send the displayed `total` and an optional `note` (up to 240 characters) to `POST /api/security/events/{id}/resolve`. On HTTP 409, reload and review before resubmitting. Keep credentials out of notes.
 
+## Group bot setup
+
+Keep the administrator secret in the deployment directory’s `.env` file. Add only the settings you need. Use one full HTTPS URL per provider. Leave unused variables blank. Existing `CE_FEISHU` settings remain valid.
+
+```dotenv
+CE_FEISHU=
+CE_FEISHU_SECRET=
+CE_WECOM=
+CE_DINGTALK=
+CE_DINGTALK_SECRET=
+```
+
+| Provider | Webhook prefix | Configuration |
+| --- | --- | --- |
+| [Feishu](https://open.feishu.cn/document/client-docs/bot-v3/add-custom-bot?lang=en-US) | `https://open.feishu.cn/open-apis/bot/v2/hook/` | If signing is enabled, set `CE_FEISHU_SECRET`. |
+| [WeCom](https://developer.work.weixin.qq.com/document/path/91770) | `https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=` | Put the entire URL including the key in `CE_WECOM`. |
+| [DingTalk](https://open.dingtalk.com/document/robots/customize-robot-security-settings) | `https://oapi.dingtalk.com/robot/send?access_token=` | For signing, set `CE_DINGTALK_SECRET`. Leave the timestamp and signature out of the URL. |
+
+1. Check group membership. Messages contain `AibotOps`, the host name and current state. Allow the keyword `AibotOps` if the bot uses keyword checks. Keep URLs and secrets private.
+2. Rerun the original startup command. Under **告警通知**, configured means that the URL format passed validation. Confirming **发送测试** sends a real message. Each channel allows one new test per minute and only one outstanding test.
+3. Check the group and **投递记录**. Network errors, timeouts, rate limits and unexpected receipts can trigger up to three retries after successive delays of 1, 5 and 15 minutes. Fix configuration problems such as malformed URLs or HTTP 403 first. A lost receipt may cause duplicate messages.
+4. Resend applies only to a failed record. Changes to host configuration, state or webhook address invalidate older notifications. Queued tasks survive a restart. An interrupted send with an unknown outcome requires checking the group before resending. The `store` volume retains the latest 1,000 records and any outstanding work.
+
 ## Operations
 
-Edit `.env` and rerun the original startup command. Feishu and AI are off by default.
+Edit `.env` and rerun the original startup command. Group notifications and AI are off by default.
 
 | Setting | Purpose |
 | --- | --- |
 | `CE_ADMIN_SECRET` | Admin password. Use at least 24 random ASCII characters for a custom value. |
 | `CE_PORT` / `CE_ORIGIN` | Change both together, e.g. `8280` and `http://127.0.0.1:8280`. For HTTPS, use the browser origin without a path and preserve Host and WebSocket upgrade headers. |
 | `CE_WAF_PORT` | Demo site port. Defaults to `8188`. |
-| `CE_FEISHU` | Custom Feishu bot webhook. Check the recipients first. |
+| `CE_FEISHU` / `CE_WECOM` / `CE_DINGTALK` | [Group bots and optional signing](#group-bot-setup) |
 | `CE_MODEL_URL` / `CE_MODEL` / `CE_MODEL_KEY` | Full Chat Completions-compatible HTTPS endpoint, model name and API key. Provider charges may apply. |
 
 **What goes to the model?** Only clicking **AI 解读** after a successful sample triggers a request. The only host data sent are the three usage percentages. No host names, addresses, SSH keys, logs or terminal output are included. The model cannot run commands, delete files or install patches.

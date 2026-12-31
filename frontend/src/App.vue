@@ -2,6 +2,7 @@
 import {ref,nextTick} from 'vue'
 import Security from './Security.vue'
 import Operations from './Operations.vue'
+import Delivery from './Delivery.vue'
 import History from './History.vue'
 const scrollTop=()=>window.scrollTo(0,0)
 const section=ref('hosts')
@@ -89,11 +90,12 @@ const stamp=t=>t?new Date(t*1000).toLocaleString('zh-CN',{hour12:false}):'尚未
  <p role="alert" v-if="error">{{error}}</p>
  <form v-if="!access" @submit.prevent="login" class="login"><small>主机管理</small><h1>登录工作台</h1><label>管理员口令<input required type="password" v-model="pwd" autocomplete="current-password"></label><button class="primary" :disabled="wait">登录</button></form>
  <template v-else>
- <nav><button :class="{primary:section==='hosts'}" @click="section='hosts'">主机管理</button> <button :class="{primary:section==='security'}" @click="close();section='security'">安全中心与 WAF</button> <button :class="{primary:section==='ops'}" @click="close();section='ops'">运行与审计</button></nav>
+ <nav><button v-for="(label,id) in {hosts:'主机管理',security:'安全中心与 WAF',delivery:'告警通知',ops:'运行与审计'}" :key="id" :class="{primary:section===id}" @click="if(id!=='hosts')close();section=id">{{label}}</button></nav>
  <Security v-if="section==='security'" :request="request" :hosts="view.hosts" @locate="id=>act(()=>locate(id))"/>
  <Operations v-else-if="section==='ops'" :request="request" :view="view" :stamp="stamp"/>
+ <Delivery v-else-if="section==='delivery'" :request="request" :stamp="stamp"/>
  <template v-else>
- <div class="heading"><div><h1>主机概览</h1><span>{{view.hosts.length}} / 3 台 · 每分钟采集 · 飞书{{view.feishu?'已配置':'未配置'}}</span></div>
+ <div class="heading"><div><h1>主机概览</h1><span>{{view.hosts.length}} / 3 台 · 每分钟采集 · 通知 {{view.channels?.join('、')||'未配置'}}</span></div>
  <button class="primary" @click="creating?cancelForm():creating=true" :disabled="wait||(!creating&&view.hosts.length>=3)">{{creating?'取消':'＋ 添加主机'}}</button></div>
  <form v-if="creating" @submit.prevent="add" class="add">
  <div v-if="editing" style="grid-column:1/-1"><h2>编辑主机 · {{editing.name}}</h2><small>更换地址或端口会清除旧采样。修改凭据或阈值后，请重新采集。</small></div>
