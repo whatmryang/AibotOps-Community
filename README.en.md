@@ -1,7 +1,14 @@
 <h1 align="center">AibotOps Community</h1>
 
+<p align="center"><strong>Self-hosted Linux operations · One admin · Up to three hosts</strong><br>Host monitoring · On-demand AI insights · Browser SSH · Feishu alerts · Single-site WAF</p>
+
 <p align="center">
-  <a href="README.md">简体中文</a> · <a href="README.en.md">English</a>
+  <a href="README.md">简体中文</a> ·
+  <a href="#docker-quick-start">Quick start</a> ·
+  <a href="#connect-your-first-host">Connect a host</a> ·
+  <a href="#security-center-and-waf">Try the WAF</a> ·
+  <a href="VERSIONS.md">Editions (中文)</a> ·
+  <a href="https://www.jyops.cn/en/products.html#aibotops">Product page</a>
 </p>
 
 <p align="center">
@@ -9,97 +16,150 @@
   <a href="LICENSE"><img alt="Apache 2.0" src="https://img.shields.io/badge/License-Apache%202.0-155CD5"></a>
 </p>
 
-**Manage up to three Linux hosts from one browser.** Check resource usage, open an SSH terminal and review host alerts alongside web traffic events. AibotOps Community is a self-hosted, single-admin console built by [Jinyuan Network](https://www.jyops.cn/). No commercial license or AI account is required.
+**Your backup server’s root filesystem is 92% full. What do you check first?** Compare disk usage with CPU and memory on the host card. Ask for an optional AI explanation, open an SSH terminal on that host, then take a fresh sample to confirm recovery.
 
-[Quick start](#docker-quick-start) · [Connect a host](#connect-your-first-host) · [Try the WAF](#security-center-and-waf) · [Compare editions (Chinese)](VERSIONS.md) · [Report an issue](https://github.com/whatmryang/AibotOps-Community/issues)
+![Two healthy hosts and a backup server at 92% disk usage. The example suggests checking free space and backup retention.](docs/images/explain.png)
+
+*Screenshots show the Community UI in Chinese. Hosts, metrics and events are examples. A local mock service supplied the AI response.*
+
+[Jinyuan Network](https://www.jyops.cn/en/) built Community for setups ranging from a single VPS to a web server, database host and backup node. The console collects metrics over SSH, so there is no agent to install on the hosts. Monitoring, terminals and security events work without a model account or a Feishu webhook.
 
 ## Docker quick start
 
-Run this command in a Linux, macOS or Windows WSL shell. You need Git, OpenSSL, a running Docker engine, BuildKit and Docker Compose v2.20 or later.
+Use a Linux, macOS or Windows WSL shell with Git, OpenSSL, a running Docker daemon, BuildKit and Docker Compose **v2.20 or newer**.
 
 ```sh
-git clone --depth 1 https://github.com/whatmryang/AibotOps-Community.git && cd AibotOps-Community && sh scripts/start.sh --waf
+git clone --depth 1 https://github.com/whatmryang/AibotOps-Community.git
+cd AibotOps-Community
+sh scripts/start.sh --waf
 ```
 
-1. Wait for the console URL to appear. Open `.env` in the cloned directory with a local editor and copy the random password after `CE_ADMIN_SECRET=`.
-2. Sign in to the [local console](http://127.0.0.1:8180). The host list starts empty. You can try the [WAF demo site](http://127.0.0.1:8188/) without adding a host.
-3. To rebuild and start again, run `sh scripts/start.sh --waf` from the repository. For a console-only installation, omit `--waf` on the first run.
+1. Wait for the [startup script](scripts/start.sh) to print the addresses. If there is no `.env` file and `CE_ADMIN_SECRET` is unset, the script writes a random password to `.env` in the project directory. Open that file locally and copy the value after `CE_ADMIN_SECRET=`.
+2. On the deployment machine, sign in to the [console](http://127.0.0.1:8180/). The host list starts empty.
+3. **No spare Linux server?** Open the [demo site](http://127.0.0.1:8188/) and [compare monitor and block modes](#security-center-and-waf) without connecting a host. For a console-only installation, omit `--waf` from the first run.
 
-> The [startup script](scripts/start.sh) generates a password only if there is no `.env` file and the `CE_ADMIN_SECRET` environment variable is unset or empty. Keep this file private and out of version control. Both ports bind to loopback by default. For remote access, use a trusted private connection and keep the admin port off the public internet.
+> Both ports bind to loopback by default. For remote access, use a controlled tunnel or a protected HTTPS reverse proxy. Never expose the console directly to the internet. Keep `.env`, private keys and webhooks out of public repositories and support requests.
 
-## Connect your first host
+## From alert to recovery
 
-![Three Linux hosts in the dashboard, with a disk usage alert on the backup node](docs/images/hosts.png)
+| Where to look | What to check | Next action |
+| --- | --- | --- |
+| Host overview | CPU, memory, root filesystem usage and sample time | Click **采集** to sample now. The background collector runs roughly once a minute. |
+| AI insights | Which resource deserves attention | Click **AI 解读** for manual checks, not an automated diagnosis. |
+| Browser SSH | Which filesystem is actually filling up | Click **终端** on the affected host to investigate as the configured user. |
+| Activity log | When the status changed | Compare entries before and after your intervention. |
+| Security Center | Pending login, terminal, monitoring and WAF events | Filter by category and click **确认处理** after review. |
 
-*These screenshots show the running Community Edition in Chinese. Isolated SSH fixtures provide the sample hosts and metrics. WAF events come from requests to the local demo site. The backup node on the right shows 92% disk usage against a 90% threshold.*
+### Why the host status and the incident status can differ
 
-1. Check that the container can reach the host's SSH address and port. Install a dedicated public key for a least-privileged account on the host. Put its private key in the deployment directory, for example `keys/ops_demo`. The key must work without an interactive prompt. Use letters, digits, underscores and hyphens in the filename, with no leading hyphen.
-2. Verify the server's host key through a trusted channel and add it to `keys/known_hosts`. Use `[host]:port` for nonstandard ports. Grant container UID 10001 read access to both files without making the private key readable to everyone.
-3. Select **添加主机** (Add host). Enter a name, address, port, username and key filename, such as `ops_demo`. Save and click **采集** (Sample) to check CPU, memory and root filesystem usage. The console repeats these checks roughly once a minute. All three metrics share a per-host threshold of 90% by default. State changes generate alert and recovery records.
+In this example the backup host was healthy at 20:42. At 20:43 its root filesystem reached **92%** against a **90%** threshold, changing the state to **磁盘超限** (disk threshold reached). Repeated samples in the same state do not trigger repeated notifications. Once all three values fall below the threshold, a successful sample records **正常** (normal).
+
+![Activity log, newest first: normal at 20:42, high disk usage at 20:43 and normal again at 20:48.](docs/images/recovery.png)
+
+**A sample establishes recovery. A person acknowledges an incident.** Acknowledging the event does not change a reading. A healthy sample does not clear the pending event. When collection fails, a dash means missing data, not 0% usage.
+
+<details>
+<summary>See the dashboard without AI and check when Feishu sends a notification</summary>
+
+![Three hosts in a test environment with AI disabled. The backup host is over its disk threshold.](docs/images/hosts.png)
+
+Each host has one shared threshold for CPU, memory and disk. A metric at or above that threshold triggers its corresponding state. With Feishu enabled, the first healthy reading is silent. An initial problem, a change in the type of problem or a recovery triggers a message containing the host name and new state.
+
+</details>
 
 ### Browser SSH terminal
 
-Select **终端** (Terminal) to open a shell with the configured account's permissions. The server rejects unknown host keys. Private keys stay on the deployment host. The browser submits only the filename. The audit log records session start and end times and omits terminal input and output.
+Open **终端** directly from the host card. In the example above, compare `df -h /` with `df -h /path/to/backups`, replacing the second path with your actual backup directory. If the backups are on a separate filesystem, removing them will not free space on the root filesystem.
 
-![Browser SSH terminal showing the demo container's OS, Python version and working directory](docs/images/terminal.png)
+![An isolated web-demo terminal showing the OS, Python version and working directory.](docs/images/terminal.png)
+
+The terminal has the privileges of the configured SSH user. The audit log records connection and disconnection, not commands or terminal output.
+
+## Connect your first host
+
+Your private key proves who you are to the server. The `known_hosts` file verifies which server you reached. Both stay on the deployment machine.
+
+1. Make sure the container can reach the host’s SSH address and port. Authorize a dedicated public key for a low-privilege account. Put the matching non-interactive private key in `keys/`, for example `keys/ops_demo`. Use a regular file, not a symlink.
+2. Verify the host public key through a trusted channel and add the matching entry to `keys/known_hosts`. Use `[host]:port` for nonstandard ports. Container UID `10001` needs read access to both files. Do not make a private key world-readable.
+3. Click **添加主机**. Enter the host name, address, port, SSH user, key filename and alert threshold. Enter only a filename such as `ops_demo`, never the key contents. Use ASCII letters, digits, underscores or hyphens; do not start with a hyphen. Click **保存主机**, then **采集**.
+
+![Example form: job-demo, port 22, user ops, key filename ops_demo and a 90% threshold.](docs/images/connect.png)
+
+Verify that all three metrics and a sample time appear. Open **终端**, check the target host and click **断开** to disconnect. If the fingerprint differs, verify the host identity rather than disabling checks.
 
 ## Security Center and WAF
 
-**安全中心与 WAF** (Security Center and WAF) collects failed logins, SSH connection errors, host alerts and web events. Repeated events are grouped by source and rule over short intervals. Filter by category, show pending items and click **确认处理** (Mark as handled) after review.
+After starting with `--waf`, open **安全中心与 WAF**. Wait for **策略服务在线** (policy service online). Enter `/example-private` as the only restricted path. Click **保存策略** after each change.
 
-![Security Center showing grouped events, logged and blocked requests, and the active single-site policy](docs/images/security.png)
+| Mode | Test request | Expected result |
+| --- | --- | --- |
+| 观察并记录 (monitor) | [Restricted path](http://127.0.0.1:8188/example-private) | HTTP 200 and a **仅记录** event |
+| 拦截并记录 (block) | [Same path](http://127.0.0.1:8188/example-private) | HTTP 403 and an **已拦截** event |
+| Still blocking | [Unrestricted homepage](http://127.0.0.1:8188/) | HTTP 200 |
 
-**Test both modes with one path**
+![Security Center showing a host incident, recorded and blocked requests, and the Nginx gateway policy.](docs/images/security.png)
 
-1. Check that **策略服务在线** (Policy service online) is visible. Add `/example-private` under **限制路径** (Restricted paths). Leave **观察并记录** (Monitor and log) selected and click **保存策略** (Save policy).
-2. Open the [demo path](http://127.0.0.1:8188/example-private). The page loads normally. Refresh the event list to see a log-only entry.
-3. Switch to **拦截并记录** (Block and log) and save. The same path now returns HTTP 403 while the [demo homepage](http://127.0.0.1:8188/) remains available. Switch back to monitoring when finished.
+Filter by **WAF** and refresh. Unacknowledged events with the same category, source, reason and action are grouped if the previous hit was less than 60 seconds ago. Switch back to monitor mode, remove the test path and save.
 
 <details>
-<summary>Before connecting your own site</summary>
+<summary>Before connecting a real site: scope, proxy behavior and availability</summary>
 
-The single-site WAF covers only the demo site by default. It uses Nginx `auth_request` to check sensitive files, path prefixes, IP addresses or CIDRs and request rates. In a separate test environment, adapt [waf/site.conf](waf/site.conf) to use a fixed, trusted upstream in place of the static demo. Keep the internal authorization checks and review traffic in monitor mode before enabling blocking.
+By default, the gateway covers only the demo site. It does not protect the admin console or other sites automatically. Nginx `auth_request` checks sensitive paths, path prefixes, IP addresses or CIDRs and request rates. It does not inspect full request bodies.
 
-The gateway counts requests by direct peer address per calendar minute. Counters reset on restart. A proxy or NAT can make multiple users appear under one IP address. Gateway requests fail when the policy service is unavailable. Full request body inspection and comprehensive host intrusion detection are outside the scope of this edition.
+Test [waf/site.conf](waf/site.conf) in isolation. Retain the internal authorization check, replace the static site with a fixed trusted upstream and observe traffic before enforcing rules. The gateway counts requests per direct peer per calendar minute, so clients behind a proxy or NAT can share a limit. Restarting the policy service resets counters. If that service is unavailable, requests through the gateway fail.
 
 </details>
 
 ## Operations
 
-| Task | Run from the repository |
+Edit `.env` and rerun the original startup command. Feishu and AI are off by default.
+
+| Setting | Purpose |
 | --- | --- |
-| Check service status | `docker compose -f compose.yaml -f compose.waf.yaml ps` |
-| Read console logs | `docker compose logs --tail 100 community` |
-| Stop the stack including the demo and keep data volumes | `docker compose -f compose.yaml -f compose.waf.yaml down` |
-| Rebuild and start | `sh scripts/start.sh --waf` |
+| `CE_ADMIN_SECRET` | Admin password. Use at least 24 random ASCII characters for a custom value. |
+| `CE_PORT` / `CE_ORIGIN` | Change both together, e.g. `8280` and `http://127.0.0.1:8280`. For HTTPS, use the browser origin without a path and preserve Host and WebSocket upgrade headers. |
+| `CE_WAF_PORT` | Demo site port. Defaults to `8188`. |
+| `CE_FEISHU` | Custom Feishu bot webhook. Check the recipients first. |
+| `CE_MODEL_URL` / `CE_MODEL` / `CE_MODEL_KEY` | Full Chat Completions-compatible HTTPS endpoint, model name and API key. Provider charges may apply. |
+
+**What goes to the model?** Only clicking **AI 解读** after a successful sample triggers a request. The only host data sent are the three usage percentages. No host names, addresses, SSH keys, logs or terminal output are included. The model cannot run commands, delete files or install patches.
 
 <details>
-<summary>Ports, sessions, Feishu notifications and AI</summary>
+<summary>Service commands, persistence and troubleshooting</summary>
 
-Run the startup script again after editing `.env`. Feishu and AI are off by default.
+| Task | Run in the repository |
+| --- | --- |
+| Check the stack, including the gateway | `docker compose -f compose.yaml -f compose.waf.yaml ps` |
+| Read console logs | `docker compose logs --tail 100 community` |
+| Stop the stack and keep data volumes | `docker compose -f compose.yaml -f compose.waf.yaml down` |
+| Rebuild and start | `sh scripts/start.sh --waf` |
 
-- **Ports** — When changing `CE_PORT`, update `CE_ORIGIN` to match, for example `http://127.0.0.1:8280`. Set `CE_WAF_PORT` for the demo site. A reverse proxy must preserve Host and WebSocket upgrade headers. Use the browser's HTTPS origin without a path for `CE_ORIGIN`.
-- **Sessions and audit** — Use at least 24 random ASCII characters for a custom password. Sessions live in page memory for one hour. Signing in invalidates the previous session. The audit log retains the latest 5,000 entries and displays the latest 80. Disconnect the terminal before removing a host.
-- **Feishu** — Set `CE_FEISHU` to a custom bot webhook. Check the recipients before enabling notifications, which include the host name and updated state.
-- **AI insights** — Set `CE_MODEL_URL` to a full HTTPS endpoint compatible with Chat Completions, plus `CE_MODEL` and `CE_MODEL_KEY`. Clicking **AI 解读** sends the three usage percentages to the provider and may incur charges. The model cannot run commands on hosts.
+- **Origin mismatch:** check the scheme, host and port. `localhost` and `127.0.0.1` are different origins.
+- **Collection failure:** check container networking, credentials, key permissions and host fingerprints. Verify the SSH user can read `/proc/stat` and `/proc/meminfo` and run `awk` and `df`.
+- **Session expired:** sessions live in page memory for one hour. Reloading requires signing in again. A new login invalidates the previous session.
+- **Persistence:** the `store` volume contains hosts, latest samples and the audit log. The `security` volume contains policies and incidents. The audit log retains 5,000 entries and displays the latest 80. Back up `.env` and `keys/` separately and securely before migrating.
 
 </details>
 
 <details>
-<summary>Prebuilt frontend and local tests</summary>
+<summary>For contributors: architecture, prebuilt frontend and tests</summary>
 
-If Docker cannot pull the Node image, build the frontend locally with Node.js 22 and npm. For Linux x86_64, you can place trusted Python 3.11 dependency wheels in `backend/wheels/` for offline dependency installation.
+- [The UI](frontend/src/App.vue) uses Vue 3 and xterm.js. [Security Center](frontend/src/Security.vue) handles incident filtering and policy editing.
+- [The backend](backend/main.py) uses FastAPI, Paramiko and SQLite for sampling, sessions and the WebSocket terminal. [The policy service](backend/guard.py) groups events and evaluates gateway requests.
+- If the Node image cannot be pulled, use Node.js 22 and npm locally. On Linux x86_64, trusted wheels for Python 3.11 can go in `backend/wheels/` for offline dependency installation.
 
 ```sh
 (cd frontend && npm ci && npm run build) && sh scripts/start.sh --waf --prebuilt
 ```
 
-In Python 3.11, install the [backend dependencies](backend/requirements.txt) and run `python test_smoke.py`. The tests use a temporary SSH server, temporary keys and a mock model. The [Compose integration tests](test_compose.py) modify policies. Run them only on an isolated demo instance. Remove host addresses, keys, tokens and customer details before filing an issue.
+Install the [backend dependencies](backend/requirements.txt) in a Python 3.11 environment and run `python test_smoke.py`. The [smoke test](test_smoke.py) uses a temporary SSH server, temporary keys and a mock model to test alert deduplication, recovery and terminals. The [Compose integration test](test_compose.py) changes policies. Use a fresh, isolated demo only. See the [CI workflow](.github/workflows/docker-smoke.yml).
 
 </details>
 
 ## Editions and license
 
-Community is released under [Apache 2.0](LICENSE). See [NOTICE](NOTICE). Professional and Enterprise are separate commercial products. Both support cross-network tasks through JyRelay. Hosts need outbound access to the designated relay and can use private IPs. Browser terminals still require a route from the platform to the registered SSH address and port. Automatic migration to commercial editions is unavailable.
+Community is the single-admin, open-source edition, licensed under [Apache 2.0](LICENSE). See [NOTICE](NOTICE). Professional and Enterprise are separate commercial products for teams that need approvals, vulnerability checks and remediation guidance, cross-network tasks or terminal replay. Enterprise also supports organization-level isolation and AI quotas. JyRelay can carry tasks across networks, but web terminals still need a reachable SSH endpoint. Community data does not migrate automatically to commercial editions.
 
-[Compare editions (Chinese)](VERSIONS.md) · [Product page (Chinese)](https://www.jyops.cn/products/aibotops.html#pricing)
+[Feature comparison (中文)](VERSIONS.md) · [Product details](https://www.jyops.cn/en/products.html#aibotops) · [Report an issue](https://github.com/whatmryang/AibotOps-Community/issues)
+
+Include your deployment method, steps to reproduce, expected behavior and actual results. Redact addresses, keys, tokens and customer details first.
