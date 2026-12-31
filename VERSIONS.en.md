@@ -14,7 +14,17 @@ These 53 entries cover features, licensing and support across the product line. 
 
 ## Cross-network access
 
-In commercial editions the JyRelay client connects outbound to a designated relay and receives authorized tasks. A public IP on every host is not required. **Task delivery and interactive terminals use different paths.** The console still needs a route to the registered SSH address and port, such as a private network or an existing tunnel.
+Choose a route based on the task and which endpoint initiates the connection. A host can receive jobs through a relay and offer interactive access over a private link. Verify each path independently.
+
+| Goal | Connection initiator | How to verify |
+| --- | --- | --- |
+| Cross-network Linux and Windows tasks | The JyRelay client connects outbound from the target to the designated relay in Professional and Enterprise. | Check the heartbeat, send an authorized read-only task and verify the returned result and exit code. |
+| Browser terminal | The platform reaches a Linux host or an SSH-enabled network device directly, over a private link or through an existing tunnel. | Check the registered host and port, sign in and confirm the identity and interactive response. |
+| Windows desktop | The operator’s local Remote Desktop client connects to the Windows host. | Download the `.rdp` file and sign in using the local client. Port reachability alone does not verify a login. |
+| Direct Windows inspection | The platform connects to Windows over WinRM. | Check OS version, uptime, disk space by drive and PowerShell job output and exit codes. |
+| Device and database inspections | The platform reaches the SNMP, SSH or database endpoint. | Check interface status and counters or database version and uptime. A host heartbeat does not verify those services. |
+
+Community manages Linux hosts reachable over SSH. Professional and Enterprise add the other asset types and JyRelay.
 
 ## Hosts and connectivity
 
@@ -26,9 +36,9 @@ In commercial editions the JyRelay client connects outbound to a designated rela
 | **Multiple sites**<br>Choose a route per site. Test background tasks and interactive terminals separately. | Existing route | Direct or relay | Direct or relay |
 | **Browser SSH**<br>Open a shell as the configured user. Every edition needs a reachable SSH endpoint. | Direct SSH | SSH route or tunnel | SSH route or tunnel |
 | **Linux authentication**<br>Community reads a local key file and verifies the server identity. Enter only the filename in the form. | SSH key | Key or password | Key or password |
-| **Windows hosts**<br>Manage Windows machines over WinRM rather than treating them as Linux hosts. | — | WinRM | WinRM |
-| **Database assets**<br>Manage a database instance separately from the machine running it. | — | MySQL, PostgreSQL and more | MySQL, PostgreSQL and more |
-| **Network devices**<br>Connect switches and routers. Capabilities depend on supported protocols and permissions. | — | SNMP, SSH | SNMP, SSH |
+| **Windows hosts**<br>RDP provides a desktop connection file and a port check. WinRM collects OS and resource details and runs PowerShell jobs in batches. | — | RDP and WinRM | RDP and WinRM |
+| **Database assets**<br>Register MySQL, MariaDB, PostgreSQL, Oracle, SQL Server and Redis. Check connectivity, version and uptime separately from the host. | — | Instance checks | Instance checks |
+| **Network devices**<br>Read system details, interface status and byte counters on switches and routers over SNMP v2c. Use SSH for browser terminals and CLI checks. | — | SNMP v2c, SSH | SNMP v2c, SSH |
 | **Inventory import/export**<br>Bring in an existing inventory or export records for reconciliation. | — | CSV | CSV |
 | **Asset discovery**<br>Identify devices on authorized networks and verify ownership before enrollment. | — | — | Authorized networks |
 
@@ -73,11 +83,11 @@ In commercial editions the JyRelay client connects outbound to a designated rela
 | **Fleet inspections**<br>Run operating system, database, middleware or security baseline checks and summarize exceptions. | — | Templates and reports | Templates and reports |
 | **AI-assisted response**<br>Separate suggestions, authorization, changes and verification. People retain control of high-risk actions. | — | Review, execute, verify | Review, execute, verify |
 | **Knowledge base**<br>Retrieve relevant runbooks and prior incident notes during an investigation. | — | Yes | Yes |
-| **Batch operations**<br>Confirm targets, review risk and keep a record of the resulting task. | — | Approval workflow | Approval workflow |
+| **Batch operations**<br>Approve targets and review per-host results. Eligible Linux and Windows jobs support a pilot, staged execution, automatic pauses on failure and a supplied rollback script. | — | Approval workflow | Approval workflow |
 | **Schedules and scripts**<br>Reuse scripts and schedule routine work for a maintenance window. | — | Yes | Yes |
 | **Remote files**<br>Manage authorized remote files for maintenance and release preparation. | — | Yes | Yes |
 | **Configuration history**<br>Keep a pre-change copy and review differences for accountability and rollback. | — | Backups and audits | Backups and audits |
-| **Releases and rollback**<br>Build, back up, deploy, check health and roll back a failed release. | — | Yes | Yes |
+| **Releases and rollback**<br>Track builds, backups, deployment, health checks and recovery. [Canary releases, blue-green deployments and recovery rehearsals for the console](README.en.md#platform-releases-and-recovery) require the relevant license and executor. | — | Yes | Yes |
 | **Report export**<br>Summarize assets, alerts, inspections and shifts for an internal or client report. | — | PDF | PDF |
 
 ## Audit, collaboration and delivery

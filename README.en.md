@@ -1,27 +1,56 @@
 ![AibotOps Community Edition • AI-assisted operations and security](docs/images/aibotops-community.png)
 
-[简体中文](README.md) · [Capabilities](#capabilities) · [Screenshots](#community-in-action) · [Compare 53 items](VERSIONS.en.md) · [Quick start](#docker-quick-start) · [Product site](https://www.jyops.cn/en/products.html#aibotops)
+[简体中文](README.md) · [Assets](#assets-and-connections) · [Cross-network operations](#cross-network-operations) · [Capabilities](#capabilities) · [Community screenshots](#community-in-action) · [Editions](VERSIONS.en.md) · [Docker quick start](#docker-quick-start) · [Product site](https://www.jyops.cn/en/products.html#aibotops)
 
-# AibotOps Community · Self-hosted Linux operations
+# AibotOps · AI-assisted operations and security
 
-**One administrator, up to three Linux hosts, one browser.** Built by [JYOps](https://www.jyops.cn/en/), AibotOps Community is designed for personal servers and small deployments such as a web server, a database and a backup node. Run the console with Docker Compose and connect over SSH with a key. The managed servers need no monitoring agent.
+**Manage Linux and Windows servers, databases, switches and routers from one console.** [JYOps](https://www.jyops.cn/en/) built AibotOps to bring inventory, monitoring, alerting, security, AI diagnostics and automated jobs together. Organize assets across data centers, cloud environments and branch offices. Use JyRelay to deliver tasks to servers on private networks.
 
-When a disk alert arrives, use the last 60 samples to tell a sudden spike from a steady climb. Open a browser terminal on the affected host, check where the backups are mounted, then sample again and record what you found. If it happens again, search the host name to review the timeline.
+Suppose a branch reports slow checkout transactions. An operator can check the switch uplink, review resource usage on the Windows application server and test SQL Server connectivity. Logs and recent changes help narrow down the cause. If multiple hosts need a change, the team can approve the plan, test it on one host and check the service before releasing the next batch.
 
-> **New in v0.2.0**　Host editing, metric trends, links from incidents to hosts, resolution notes, searchable audit history, WAF policy rollback and Docker upgrade checks. See [upgrades and rollback](docs/GUIDE.en.md#upgrades-and-rollback).
+| Edition | Designed for | Key capabilities |
+| --- | --- | --- |
+| **Community · this repository** | One administrator and up to three Linux hosts | Direct SSH, metric trends, Feishu alerts, AI insights, a browser terminal, audit history and a single-site WAF. [Deploy with Docker](#docker-quick-start). |
+| **Professional** | Teams operating multiple sites, cloud servers and branch networks | Windows, databases and network devices, JyRelay tasks, centralized monitoring, inspections, security response, automation and approvals. |
+| **Enterprise** | Organizations with several departments or service providers with multiple clients | Professional capabilities plus tenant isolation, discovery on authorized networks, per-organization AI quotas and custom branding. |
+
+Professional and Enterprise are separately licensed for private deployment. [Compare 53 capabilities, licensing and support terms](VERSIONS.en.md).
+
+## Assets and connections
+
+| Asset | Connection and availability | What operators can do |
+| --- | --- | --- |
+| **Linux servers** | SSH in all editions | Track CPU, memory and disk readings. Open a browser terminal to investigate. Professional and Enterprise add batch scripts, remote files, configuration backups and terminal replay. |
+| **Windows servers** | RDP or WinRM in Professional and Enterprise | Download an `.rdp` file and sign in with a local Remote Desktop client. Use WinRM for OS details, uptime, CPU, memory, free space by drive and PowerShell jobs with per-host results. |
+| **Databases and caches** | Native clients in Professional and Enterprise | Register MySQL, MariaDB, PostgreSQL, Oracle, SQL Server and Redis separately from their hosts. Check connectivity, version and uptime to distinguish an instance failure from a host resource problem. |
+| **Switches and routers** | SNMP v2c or SSH in Professional and Enterprise | Read device information, interface status and byte counters over SNMP. Use a browser terminal for authorized vendor CLI commands over SSH. Available data and commands depend on the device and account. |
+
+Teams can organize assets by group, tag and location, then import or export CSV inventories. Enterprise adds discovery on authorized networks before enrollment.
+
+## Cross-network operations
+
+**How can headquarters run a check on a branch server with only a private address?** In Professional and Enterprise, a JyRelay client on the managed host makes an outbound connection to the designated relay. The host needs no public IP or public inbound management port for these tasks.
+
+1. **Connect.** Install the client on the Linux or Windows host. Check registration, group membership and heartbeats in the console.
+2. **Dispatch.** Select hosts and submit an inspection or change script. The clients collect approved tasks and run them locally.
+3. **Review.** Compare host status, output and exit codes. If a branch disconnects, check whether the task ran before retrying.
+
+Interactive access uses separate routes. Browser SSH needs a path from the platform to the registered SSH address and port, such as a private link or a tunnel. RDP needs a route from the operator’s computer to the desktop. SNMP and direct database checks need their own network paths. [Choose a connection method](VERSIONS.en.md#cross-network-access).
 
 ## Capabilities
 
-| Question | What Community provides |
-| --- | --- |
-| [How do I connect?](#connect-your-first-host) | Edit the SSH endpoint, account, key filename and threshold. Verify the host key and open a terminal with the configured account. |
-| [Is the load persistent?](#monitoring-notifications-and-ai-insights) | Switch between CPU, memory and root filesystem trends. Review 60 samples per host, read failure hints and spot readings older than three minutes. |
-| [Which incidents need attention?](#review-security-events) | Receive Feishu notifications on state changes, filter pending incidents, revisit the host and record a resolution note. |
-| [Will a rule block legitimate traffic?](#security-center-and-waf) | Observe before enforcing IP, path, sensitive file and rate controls at one Nginx gateway. Preview and restore the previous policy. |
-| [What changed yesterday?](#runtime-and-audit-history) | Check the version, start time and host counts. Search the latest 5,000 audit entries by event or target. |
-| [What if an upgrade fails?](docs/GUIDE.en.md#upgrades-and-rollback) | The launch script checks readiness and keeps the previously running image for recovery. |
+These team workflows apply to Professional and Enterprise. [See the open-source Community UI](#community-in-action) for what ships here.
 
-**AI and Feishu are optional.** Monitoring, terminals, security events, WAF and audit history work without them. For approvals, cross-network tasks and tenant isolation, [compare all 53 items](VERSIONS.en.md).
+| Work | How it works |
+| --- | --- |
+| [Monitoring and alerts](VERSIONS.en.md#monitoring-and-alerts) | Review fleet health, trends, dynamic baselines, custom signals, log keywords and service probes. Use maintenance windows, on-call schedules and escalation rules to route alerts through Feishu, WeCom, DingTalk, email or configured SMS. |
+| [AI diagnostics](VERSIONS.en.md#ai-and-operations) | Connect a hosted or local model. Review incident timelines, inspection findings, logs and internal runbooks. Approve a proposed action, run it with authorization and check the service again. |
+| [Security Center and WAF](VERSIONS.en.md#security-center-and-waf) | Review host sensor and web events together. Manage OpenResty rules, allowlists, denylists and request flood controls by site. Track findings through remediation review and verification. |
+| [Jobs and approvals](#team-operations-in-professional-and-enterprise) | Save scripts, schedule routine jobs or run commands on selected hosts. Apply risk-based approvals, inspect per-host output and pause or revert a failed rollout. |
+| [Inspections and reporting](VERSIONS.en.md#ai-and-operations) | Run OS, database, middleware or security baseline templates. Summarize inventory, alerts, findings and shifts in PDF reports for handover and customer review. |
+| [Access and audit](VERSIONS.en.md#audit-collaboration-and-delivery) | Separate viewing, execution and approval permissions. Trace jobs to audit events and replay recorded sessions with permission. Enterprise also separates assets and data by organization. |
+
+> **Community v0.2.0** adds host editing, 60 samples per host, linked incidents and notes, audit search, WAF policy rollback and Docker upgrade checks. [Upgrade and rollback guide](docs/GUIDE.en.md#upgrades-and-rollback).
 
 ## Community in action
 
@@ -82,15 +111,25 @@ An operator can start by asking which hosts are running out of space, then revie
 
 </details>
 
-| Task | How the team works |
-| --- | --- |
-| On-call response | Check service health and logs for the affected asset group, notify the current shift and escalate if needed. |
-| AI-assisted inspections | Run system, database, middleware or baseline checks across hosts. Review the timeline, logs and relevant runbooks before deciding on a cause. |
-| Vulnerability remediation | Prioritize findings, assess scope, propose changes and obtain authorization. Verify the result after execution and retain the record. |
-| Releases | Back up configurations, build, deploy and verify health. Roll back on failure and review what changed. |
-| Client reports | Combine inventory, alerts, inspection results and shift activity in a PDF. Enterprise separates customer data and usage by organization. |
+### Rolling out a change in batches
 
-For private networks, **JyRelay** connects outbound to receive tasks without a public IP on each managed host. Interactive SSH still needs an accessible endpoint via a route or tunnel.
+To update Windows application servers in several branches, select eligible hosts in one organization and submit a change script. Include a tested rollback script if needed. After approval, run the first change on a representative host.
+
+- **Pilot succeeds.** Verify the output and service health before releasing batches of 1–20 hosts. Each batch waits for approval by default. Operators can opt into automatic continuation after success.
+- **A host fails.** A failed pilot stops the rollout. In later batches, a failure or missing exit code pauses undispatched work. Jobs already sent may still finish. Review each result in task details.
+- **Revert a change.** Run the rollback script supplied with the job and check the service again. Script rollback is unavailable if the job was submitted without one.
+
+### Platform releases and recovery
+
+With the required executor and license enabled, platform administrators can preflight, back up, rehearse recovery, deploy and roll back **the AibotOps console itself**. These controls are separate from batch jobs on managed hosts.
+
+| Stage | Checks and actions |
+| --- | --- |
+| Before release | Check the candidate image, configuration, volumes, resources, running jobs and terminals. Rehearse startup and read-only database connectivity on a standby instance. |
+| During release | Shift designated read-only traffic in steps of 5%, 25%, 50% and 100%, or use a blue-green handoff. Monitor health and errors. Failed acceptance checks trigger an attempt to restore the original version. |
+| After release | Monitor both instances, database connectivity, scheduler ownership and HTTP 5xx changes. With a same-host standby, new requests can switch automatically when the primary stays unhealthy and the standby is ready. |
+
+Both instances share the host and database. A host or database outage needs separate recovery. Existing SSH and WebSocket sessions may require reconnection. Rolling back the application preserves database writes.
 
 ## Docker quick start
 
