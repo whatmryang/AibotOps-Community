@@ -1,0 +1,25 @@
+name: Community Docker smoke
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build from checkout and test local endpoints
+        shell: bash
+        run: |
+          set -eu
+          export CE_ADMIN_SECRET="$(openssl rand -hex 32)"
+          export CE_TEST_DEMO=1
+          mkdir -p keys
+          docker compose build community
+          docker run --rm --network none -v "$PWD/test_smoke.py:/opt/community/test_smoke.py:ro" aibotops-community:local python test_smoke.py
+          docker compose -f compose.yaml -f compose.waf.yaml up -d --no-build --wait --wait-timeout 90
+          curl -fsS --retry 8 --retry-all-errors --retry-delay 2 http://127.0.0.1:8180/ -o /dev/null
+          python3 test_compose.py
