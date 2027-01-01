@@ -1,5 +1,6 @@
 keys/
 backend/wheels/
+backend/data/
 data/
 .env*
 *.key
@@ -7,7 +8,8 @@ data/
 *.sqlite*
 *.db
 __pycache__/
+frontend/dist/
 dist/
+frontend/node_modules/
 node_modules/
 *.log
-

@@ -5,33 +5,14 @@ services:
     image: ${CE_IMAGE_REPO:-aibotops-community}:local
     restart: unless-stopped
     ports:
-      - "127.0.0.1:${CE_PORT:-8180}:8180"
+      - "127.0.0.1:${CE_PORT:-8180}:8000"
     read_only: true
-    tmpfs: ["/tmp"]
+    tmpfs: ["/tmp:rw,nosuid,nodev,mode=1777"]
     cap_drop: ["ALL"]
     security_opt: ["no-new-privileges:true"]
     environment:
-      CE_EXPERT_ENABLED: ${CE_EXPERT_ENABLED:-1}
-      CE_VAULT: /opt/community/backups
-      CE_EXPORT_DIR: ${CE_EXPORT_DIR:-}
-      CE_SECURITY_DIR: /opt/community/security
-      CE_ADMIN_SECRET: ${CE_ADMIN_SECRET:?请先设置随机管理口令}
-      CE_ORIGIN: ${CE_ORIGIN:-http://127.0.0.1:8180}
-      CE_FEISHU: ${CE_FEISHU:-}
-      CE_FEISHU_SECRET: ${CE_FEISHU_SECRET:-}
-      CE_WECOM: ${CE_WECOM:-}
-      CE_DINGTALK: ${CE_DINGTALK:-}
-      CE_DINGTALK_SECRET: ${CE_DINGTALK_SECRET:-}
-      CE_MODEL_URL: ${CE_MODEL_URL:-}
-      CE_MODEL: ${CE_MODEL:-}
-      CE_MODEL_KEY: ${CE_MODEL_KEY:-}
+      AIBOTOPS_DATA_DIR: /app/backend/data
     volumes:
-      - ${CE_VAULT_PATH:-backups}:/opt/community/backups
-      - store:/opt/community/data
-      - security:/opt/community/security
-      - ./keys:/opt/community/keys:ro
+      - store:/app/backend/data
 volumes:
   store: {}
-  backups: {}
-  security: {}
-

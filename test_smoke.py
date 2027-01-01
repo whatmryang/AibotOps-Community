@@ -1,217 +1,262 @@
-"""仅本机回环，临时 SSH 测试端实现固定响应，不启动系统 shell。"""
-import os,sys,tempfile,secrets,socket,threading,time,io
+"""Smoke test for AibotOps Community (R34 / V1.0.7).
+Runs safely in an isolated temporary data directory on Windows, macOS, Linux, or Docker.
+"""
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from unittest.mock import patch,MagicMock
-from fastapi.testclient import TestClient
-import paramiko
-sys.path.insert(0,str(Path(__file__).resolve().parent/'backend'))
-origin='http://127.0.0.1:8180'
-def standin(folder):
-    server=paramiko.RSAKey.generate(2048)
-    client=paramiko.RSAKey.generate(2048)
-    client.write_private_key_file(str(folder/'demo'))
-    sock=socket.socket()
-    sock.bind(('127.0.0.1',0))
-    sock.listen()
-    port=sock.getsockname()[1]
-    (folder/'known_hosts').write_text(f'[127.0.0.1]:{port} {server.get_name()} {server.get_base64()}\n')
-    class SSH(paramiko.ServerInterface):
-        def check_auth_publickey(self,u,k):
-            return paramiko.AUTH_SUCCESSFUL if u=='ops' and k==client else paramiko.AUTH_FAILED
-        def get_allowed_auths(self,u):return 'publickey'
-        def check_channel_request(self,k,i):return paramiko.OPEN_SUCCEEDED
-        def check_channel_pty_request(self,*a):return True
-        def check_channel_shell_request(self,ch):
-            def run():
-                ch.settimeout(4)
-                ch.sendall(b'LAB>')
-                ch.sendall(ch.recv(40))
-                # Let the client close after it receives the echo.
-                ch.recv(40)
-            threading.Thread(target=run,daemon=True).start()
-            return True
-        def check_channel_exec_request(self,ch,cmd):
-            def run():
-                ch.sendall(b'100 80\n200 120\n@MEM 34.2 8192\n@DISK 92 41300\n')
-                ch.send_exit_status(0)
-                ch.shutdown_write()
-            threading.Thread(target=run,daemon=True).start()
-            return True
-    def serve():
-        with sock:
-            for _ in range(2):
-                with paramiko.Transport(sock.accept()[0]) as t:
-                    t.add_server_key(server)
-                    t.start_server(server=SSH())
-                    ch=t.accept(5)
-                    # Keep the server transport alive until the client completes channel shutdown.
-                    deadline=time.monotonic()+6
-                    while t.is_active() and time.monotonic()<deadline:time.sleep(.03)
-    threading.Thread(target=serve,daemon=True).start()
-    return port
+import json
+import os
+import secrets
+import socket
+import sys
+import tempfile
+import threading
+import time
+import urllib.error
+import urllib.request
 
-with tempfile.TemporaryDirectory() as temp:
-    folder=Path(temp)
-    admin=secrets.token_urlsafe(36)
-    os.environ.update(CE_DATA=temp,CE_KEYS=temp,CE_SECURITY_DIR=temp,CE_ADMIN_SECRET=admin,CE_ORIGIN=origin,CE_FEISHU='',CE_MODEL_URL='',CE_MODEL_KEY='',CE_MODEL='')
-    import main,delivery,httpx
-    from urllib.parse import parse_qs,urlsplit
-    # Do not start workers with any inherited notification settings.
-    main.bots.update({k:delivery.Bot(k,'') for k in delivery.NAMES})
-    port=standin(folder)
-    host=dict(name='测试',username='ops',address='127.0.0.1',port=port,identity='demo',threshold=90)
-    with TestClient(main.app,base_url=origin,headers={'origin':origin}) as c:
-        assert c.get('/api/status').status_code==401
-        assert c.get('/api/deliveries').status_code==401
-        assert c.post('/api/deliveries/test/wecom').status_code==401
-        assert c.post('/api/deliveries/1/resend',json={'attempts':1}).status_code==401
-        assert c.post('/api/login',json={'secret':admin},headers={'origin':'https://example.invalid'}).status_code==403
-        key=c.post('/api/login',json={'secret':admin}).json()['access']
-        c.headers['Authorization']='Bearer '+key
-        assert c.post('/api/hosts',json=host|{'identity':'../id'}).status_code==422
-        for i in range(3):
-            assert c.post('/api/hosts',json=host|{'port':port if i==0 else i+100}).status_code==200
-        for i in range(27):
-            kind=('windows','database','network')[i%3]
-            assert c.post('/api/hosts',json=host|{'kind':kind,'port':201+i}).status_code==200
-        assert c.get('/api/status').json()['limit']==30
-        assert c.post('/api/hosts',json=host|{'port':104}).status_code==409
-        with patch.object(main.socket,'create_connection') as tcp:
-            assert c.post('/api/hosts/4/sample').json()['state']=='正常' and tcp.called
-        for i in range(4,31):assert c.delete('/api/hosts/'+str(i)).status_code==200
-        print('PASS 30 mixed assets, 31 refused and TCP availability')
-        assert c.get('/api/orgs').status_code==404
-        assert c.post('/api/deliveries/test/wecom').status_code==409
-        base='/api/deliveries'
-        fake={'feishu':delivery.Bot('feishu','https://open.feishu.cn/open-apis/bot/v2/hook/demo-marker','example-key'),
-              'wecom':delivery.Bot('wecom','https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=demo-marker'),
-              'dingtalk':delivery.Bot('dingtalk','https://oapi.dingtalk.com/robot/send?access_token=demo-marker','example-key')}
-        def items(q=''):
-            r=c.get(base+q)
-            assert r.status_code==200 and not any(x in r.text for x in ('demo-marker','example-key','destination','private_marker'))
-            return r.json()['items']
-        with patch.dict(main.bots,fake),patch.object(httpx,'post') as post:
-            assert delivery.send(delivery.Bot('wecom',fake['wecom'].url+'&key=bad'),'x')[0]
-            assert delivery.send(delivery.Bot('dingtalk','https://example.invalid/'),'x')[0]
-            assert not post.called
-            assert c.post('/api/hosts/1/sample').json()['state']=='磁盘超限'
-            h=c.get('/api/status').json()['hosts'][0]
-            assert h['facts']==dict(cpu=60,mem=34.2,disk=92)
-            with patch.object(main,'read_metrics',return_value=h['facts']):
-                c.post('/api/hosts/1/sample')
-                assert len(items())==3 and not post.called
-            post.return_value=httpx.Response(200,json={'code':0})
-            delivery.dispatch(main.db,fake['feishu'])
-            body=post.call_args.kwargs['json']
-            assert body['msg_type']=='text' and '磁盘超限' in body['content']['text']
-            assert body['sign']==delivery.signature(body['timestamp']+'\nexample-key','')
-            post.return_value=httpx.Response(200,json={'errcode':0})
-            delivery.dispatch(main.db,fake['dingtalk'])
-            params=parse_qs(urlsplit(post.call_args.args[0]).query)
-            assert params['sign']==[delivery.signature('example-key',params['timestamp'][0]+'\nexample-key')]
-            assert not post.call_args.kwargs['follow_redirects'] and not post.call_args.kwargs['trust_env']
-            post.return_value=httpx.Response(200,json={'errcode':40001,'errmsg':'private_marker'})
-            for delay in (60,300,900,None):
-                delivery.dispatch(main.db,fake['wecom'])
-                r=items('?kind=wecom')[0]
-                if delay:
-                    assert r['status']=='retry' and r['due']-r['updated']==delay
-                    with main.db() as db:db.execute('UPDATE deliveries SET due=0 WHERE status="retry"')
-            assert post.call_args.kwargs['json']['msgtype']=='text'
-            assert r['can_resend'] and r['attempts']==4 and len(items('?status=sent'))==2
-            path=base+'/'+str(r['id'])+'/resend'
-            assert c.post(path,json={'attempts':3}).status_code==409
-            assert c.post(path,json={'attempts':4}).status_code==200
-            assert c.post(path,json={'attempts':4}).status_code==409
-            post.return_value=httpx.Response(200,json={'errcode':0})
-            delivery.dispatch(main.db,fake['wecom'])
-            assert len(items('?status=sent'))==3 and post.call_count==7
-            with patch.object(main,'read_metrics',return_value=dict(cpu=33,mem=14,disk=30)):
-                c.post('/api/hosts/1/sample')
-                assert len(items('?status=queued'))==3 and items()[0]['state']=='正常'
-            post.side_effect=httpx.TimeoutException('private_marker')
-            delivery.dispatch(main.db,fake['wecom'])
-            assert len(items('?status=retry'))==1
-            with patch.object(main,'read_metrics',return_value=h['facts']):main.sample(1)
-            assert len(items('?status=obsolete'))==3
-            assert c.post(base+'/test/wecom').status_code==200
-            assert c.post(base+'/test/wecom').status_code==429
-            delivery.dispatch(main.db,delivery.Bot('wecom',fake['wecom'].url+'-new'))
-            assert len(items('?status=obsolete'))==4 and post.call_count==8
-            with main.db() as db:
-                db.execute("UPDATE deliveries SET status='sending' WHERE status='queued'")
-                delivery.init(db)
-            assert items('?status=failed') and '未知' in items('?status=failed')[0]['error']
-            print('PASS three channels, signature fields, dedup, partial rejection, 3 retries, manual resend, recovery, obsolete jobs, redaction and restart')
-        assert c.post('/api/hosts/1/explain').status_code==409
-        with patch.object(main,'URL','https://example.invalid/chat'),patch.object(main,'MODEL','mock'),patch.object(main,'APIKEY','mock'),patch.object(main.httpx,'post') as p:
-            p.return_value.json.return_value={'choices':[{'message':{'content':'正常'}}]}
-            assert c.post('/api/hosts/1/explain').json()['text']=='正常'
-            assert not any(v in str(p.call_args.kwargs['json']) for v in ('127.0.0.1','ops','demo','测试'))
-        with c.websocket_connect('/api/terminal/1',headers={'Origin':origin,'Host':'127.0.0.1:8180'}) as ws:
-            ws.send_text(key)
-            assert ws.receive_bytes()==b'LAB>'
-            ws.send_json({'input':'ok'})
-            assert ws.receive_bytes()==b'ok'
-            ws.send_json({'input':'done'})
-        assert '终端连接' in c.get('/api/status').text
-        def first():return c.get('/api/status').json()['hosts'][0]
-        with patch.object(main,'read_metrics',return_value=h['facts']):
-            for _ in range(61):main.sample(1,'自动')
-        with patch.object(main,'read_metrics',side_effect=TimeoutError('private_marker')):
-            c.post('/api/hosts/1/sample')
-        recent=first()['samples']
-        assert len(recent)==60 and 'private_marker' not in str(recent)
-        assert recent[1]['source']=='自动' and recent[0]['source']=='手动'
-        assert not recent[0]['facts'] and '超时' in recent[0]['hint']
-        with main.db() as db:db.execute('UPDATE hosts SET ts=ts-181,facts=? WHERE id=1',(main.json.dumps(h['facts']),))
-        assert first()['stale']
-        with patch.object(main,'URL','https://example.invalid'),patch.object(main,'MODEL','mock'),patch.object(main,'APIKEY','mock'),patch.object(main.httpx,'post') as ai:
-            assert c.post('/api/hosts/1/explain').status_code==409 and not ai.called
-        for i in range(45):main.log('分页',str(i))
-        page=c.get('/api/audit',params={'q':'分页'}).json()
-        older=c.get('/api/audit',params={'q':'分页','before':page['before']}).json()
-        assert [int(r['target']) for r in page['items']+older['items']]==list(reversed(range(45)))
-        assert older['before']==0
-        incident=next(e for e in c.get('/api/security').json()['events'] if e['reason']=='磁盘超限')
-        assert incident['host_id']==1
-        path='/api/security/events/'+str(incident['id'])+'/resolve'
-        assert c.post(path,json=dict(total=incident['total'],note='完成复核')).status_code==200
-        assert c.get('/api/security',params={'q':'完成复核'}).json()['events'][0]['resolved']
-        edit=host|dict(revision=first()['revision'],threshold=75)
-        assert c.put('/api/hosts/1',json=edit).status_code==200
-        assert c.put('/api/hosts/1',json=edit).status_code==409
-        assert first()['state']=='未采集' and first()['samples'][0]['threshold']==90
-        edit['revision']=first()['revision']
-        assert c.put('/api/hosts/1',json=edit|dict(port=101)).status_code==409
-        assert len(first()['samples'])==60
-        new=c.put('/api/hosts/1',json=edit|dict(port=103)).json()['id']
-        assert new!=1 and not c.get('/api/status').json()['hosts'][-1]['samples']
-        with patch.object(main,'read_metrics',return_value=h['facts']):main.sample(new)
-        assert c.delete('/api/hosts/'+str(new)).status_code==200
-        with main.db() as db:assert not db.execute('SELECT 1 FROM samples').fetchone()
-        assert c.post('/api/logout').status_code==200 and c.get('/api/status').status_code==401
-        print('OK auth, host cap, edit conflicts, sample history, alert recovery, stale AI guard, SSH+WS, audit, incident notes, logout')
 
-    # Exercise real lifespan workers with all outbound sends replaced, even on startup.
-    def receipt(url, **kwargs):
-        if 'qyapi.weixin' in url:
-            return httpx.Response(403, json={'errmsg':'private_marker'})
-        return httpx.Response(200, json={'code':0,'errcode':0})
+def _free_port() -> int:
+    with socket.socket() as s:
+        s.bind(('127.0.0.1', 0))
+        return s.getsockname()[1]
 
-    with patch.dict(main.bots,fake),patch.object(httpx,'post',side_effect=receipt) as post:
-        with main.db() as db:
-            db.execute('DELETE FROM deliveries')
-            delivery.enqueue(db, fake.values(), None, '这是一条测试消息', int(time.time()))
-        with TestClient(main.app,base_url=origin,headers={'origin':origin}) as c:
-            token=c.post('/api/login',json={'secret':admin}).json()['access']
-            c.headers['Authorization']='Bearer '+token
-            deadline=time.monotonic()+8
-            while time.monotonic()<deadline:
-                rows=items()
-                if len(rows)==3 and all(r['status'] in ('sent','failed') for r in rows):break
-                time.sleep(.05)
-            assert {r['kind']:r['status'] for r in rows}=={'feishu':'sent','wecom':'failed','dingtalk':'sent'}
-            assert post.call_count==3
-            print('PASS durable queue on restart and independent background workers')
 
+def main():
+    repo = Path(__file__).resolve().parent
+    app_root = repo / 'backend' / 'app'
+    if not app_root.is_dir():
+        app_root = Path('/app/backend/app')
+    sys.path.insert(0, str(app_root.parent))
+
+    # 1. Verify commercial modules & signing keys are physically absent
+    assert not list(app_root.rglob('*.key')), 'Found unexpected .key file'
+    assert not list(app_root.rglob('*.pem')), 'Found unexpected .pem file'
+    assert (app_root / 'routers' / 'users.py').is_file() or (app_root / 'routers' / 'users.pyc').is_file()
+    commercial_only = (
+        'routers/cluster_ops', 'routers/agent_release', 'routers/recovery_ops',
+        'routers/relay_ops', 'routers/discovery', 'routers/deploy',
+        'routers/waf_dataplane', 'routers/advanced_ops', 'vuln_scanner',
+        'hermes_bridge', 'ai_tools', 'report_pdf', 'relay_exec',
+    )
+    for mod in commercial_only:
+        assert not (app_root / f'{mod}.py').exists() and not (app_root / f'{mod}.pyc').exists(), mod
+
+    with tempfile.TemporaryDirectory(prefix='aibotops-ce-smoke-') as td:
+        os.environ['AIBOTOPS_DATA_DIR'] = td
+        os.environ.pop('AIBOTOPS_DB', None)
+
+        import uvicorn
+        from app.main import app
+        from app.db import SessionLocal, engine
+        from app.enterprise.license import core
+        from app.models import ExecJob, Host
+        from app.script_models import ScriptRunLog
+        from app.phase4_models import TaskRun
+        from app.auth_models import User
+        from app.security import create_token
+
+        assert not core._features_unlocked_by_env()
+        assert not core.feature_enabled('not_a_feature')
+
+        port = _free_port()
+        server = uvicorn.Server(
+            uvicorn.Config(app, host='127.0.0.1', port=port, log_level='error', access_log=False)
+        )
+        t = threading.Thread(target=server.run, daemon=True)
+        t.start()
+        for _ in range(120):
+            if server.started or not t.is_alive():
+                break
+            time.sleep(0.1)
+        assert server.started, 'uvicorn failed to start'
+
+        token = ''
+        base_url = f'http://127.0.0.1:{port}'
+
+        def call(url, data=None, expected=(200,), method=None):
+            h = {'Content-Type': 'application/json'}
+            if token:
+                h['Authorization'] = 'Bearer ' + token
+            req = urllib.request.Request(
+                base_url + url,
+                headers=h,
+                method=method,
+                data=json.dumps(data).encode() if data is not None else None,
+            )
+            try:
+                r = urllib.request.urlopen(req, timeout=5)
+            except urllib.error.HTTPError as e:
+                r = e
+            with r:
+                assert r.status in expected, (url, r.status, expected)
+                raw = r.read()
+                if r.status == 200 and url.startswith('/api/'):
+                    return json.loads(raw)
+                return raw
+
+        try:
+            health = call('/api/health')
+            assert health['status'] == 'ok'
+            assert health['build']['channel'] == 'community'
+            assert health['build']['release'] == 'R34'
+
+            dist_idx = app_root.parent.parent / 'frontend' / 'dist' / 'index.html'
+            if dist_idx.is_file():
+                html = call('/').decode('utf-8')
+                assert 'AibotOps' in html
+
+            call('/api/hosts', expected=(401,))
+
+            # First registration becomes admin; second registration is locked out (403)
+            admin_creds = dict(
+                username='smokecheck',
+                email='smoke@example.org',
+                password=secrets.token_urlsafe(18),
+            )
+            assert call('/api/auth/register', admin_creds)['is_first']
+            call('/api/auth/register', admin_creds, expected=(403,))
+            token = call('/api/auth/login', admin_creds)['access_token']
+            admin_token = token
+
+            # Feature matrix: community edition, 30-asset cap, 11 commercial entries locked
+            ft = call('/api/license/features')
+            assert ft['edition'] == 'community' and ft['max_hosts'] == 30 and not ft['unlocked_by_env']
+            for feat in 'files duty bigscreen logwatch scripts cron knowledge team_users'.split():
+                assert ft['features'][feat]['enabled'], feat
+            assert sum(not ft['features'][v]['enabled'] for v in ft['navigation'].values()) == 11
+
+            # Core community GET routes
+            for k in (
+                'dashboard/overview', 'auth/me', 'license/brand', 'license', 'hosts',
+                'monitor/overview', 'duty/rosters', 'logwatch/rules', 'scripts',
+                'phase4/cron-tasks', 'kb/items', 'backup/policies', 'orgs/my/quota',
+                'waf/stats', 'sec/overview', 'audit/stats',
+            ):
+                call('/api/' + k)
+
+            call('/api/exec/classify', dict(host_ids=[], script='df -h /'))
+            call('/api/exec/jobs', expected=(404, 405))
+            call('/api/license/overview', expected=(404, 405))
+
+            # 4-role RBAC users CRUD + optimistic locking + self-disable guard
+            assert len(call('/api/users/roles')['roles']) == 4
+            user_payload = dict(
+                username='opertest',
+                email='member@example.invalid',
+                role='viewer',
+                send_verify=False,
+                password=secrets.token_urlsafe(18),
+            )
+            member = call('/api/users', user_payload)
+            uid = member['id']
+            assert not any(k in member for k in ('password', 'password_hash', 'api_key', 'verification_token'))
+
+            def actor():
+                return next(x for x in call('/api/users?page=1')['items'] if x['id'] == uid)
+
+            account = f'/api/users/{uid}'
+            ver = actor()['version']
+            call(account, {'role': 'dev', 'expected': ver}, method='PUT')
+            assert actor()['role'] == 'dev'
+            call(account, {'is_active': False, 'expected': ver}, expected=(409,), method='PUT')
+            call(account, {'is_active': False, 'expected': actor()['version']}, method='PUT')
+            assert not actor()['is_active']
+            call(account, {'is_active': True, 'expected': actor()['version']}, method='PUT')
+            assert actor()['is_active']
+            mine = call('/api/auth/me')['id']
+            call(f'/api/users/{mine}', {'is_active': False}, expected=(400,), method='PUT')
+
+            # Notification channel secret redaction & rule binding optimistic lock
+            channel = dict(
+                kind='webhook', msg_type='feishu', name='test group',
+                target='https://example.invalid/fake',
+                extra={'recipient': {'name': 'ops', 'phone': '123456789', 'email': 'person@example.invalid'}},
+            )
+            cid = call('/api/monitor/channels', channel)['id']
+            channels = call('/api/monitor/channels')
+            assert any(c['id'] == cid and c['recipient']['name'] == 'ops' for c in channels)
+            assert 'example.invalid/fake' not in str(channels)
+            channel['target'] = ''
+            channel['extra']['recipient']['name'] = 'ops2'
+            saved = call(f'/api/monitor/channels/{cid}', channel, method='PUT')
+            assert saved['recipient']['name'] == 'ops2'
+            rid = call('/api/monitor/rules', dict(name='test threshold', threshold=87.5, ai_diagnose=False))['id']
+            binding = f'/api/monitor/rules/{rid}/recipients'
+            selection = {'expected': '', 'channel_ids': [cid]}
+            changed = call(binding, selection, method='PUT')
+            assert changed['channels'] == str(cid) and changed['threshold'] == 87.5
+            call(binding, selection, expected=(409,), method='PUT')
+            call(f'/api/monitor/channels/{cid}', expected=(409,), method='DELETE')
+
+            # Viewer isolation & script/cron job scoping
+            with SessionLocal() as db:
+                viewer = User(
+                    username='observer', role='viewer', is_admin=False,
+                    email='observer@example.org', password_hash='unused',
+                    is_active=True, org_id=1,
+                )
+                db.add(viewer)
+                for idx in range(1, 4):
+                    db.add(ExecJob(
+                        id=idx, org_id=1, script='df -h /', host_ids='1',
+                        risk_level='read', user_id='smokecheck', status='pending',
+                    ))
+                db.add(ScriptRunLog(job_id=1, script_id=7, host_count=1))
+                db.add(TaskRun(job_id=2, task_id=8, status='pending_approval'))
+                db.commit()
+                token = create_token(viewer)['access_token']
+
+            call('/api/exec/jobs/1/approve', {'decision': 'reject'}, expected=(403,))
+            call('/api/files/1/mkdir', {}, expected=(403,))
+            call('/api/users', expected=(403,))
+            call('/api/users', user_payload, expected=(403,))
+            call('/api/monitor/rules', dict(name='bad', threshold=2), expected=(403,))
+            call(binding, selection, expected=(403,), method='PUT')
+            assert 'person@example.invalid' not in str(call('/api/monitor/channels'))
+            call('/api/monitor/channels', channel, expected=(403,))
+
+            token = admin_token
+            call(binding, dict(expected=str(cid), channel_ids=[]), method='PUT')
+            call(f'/api/monitor/channels/{cid}', method='DELETE')
+            call(account, dict(expected=actor()['version'], is_active=False), method='PUT')
+            call(account + '?expected=' + actor()['version'], method='DELETE')
+            for job in ('1', '2'):
+                call(f'/api/exec/jobs/{job}')
+                call(f'/api/exec/jobs/{job}/approve', {'decision': 'reject'})
+            call('/api/exec/jobs/3', expected=(403,))
+            call('/api/exec/jobs/3/approve', {'decision': 'reject'}, expected=(403,))
+
+            # 29 existing + 2 concurrent creates must cap strictly at 30 assets
+            with SessionLocal() as db:
+                assert db.get(ExecJob, 3).status == 'pending'
+                for i in range(1, 30):
+                    db.add(Host(
+                        name=f'qa{i}', ip=f'192.0.2.{i}',
+                        auth_user='test', auth_secret_enc='unused', org_id=1,
+                    ))
+                db.commit()
+
+            barrier = threading.Barrier(2)
+
+            def create_host(idx):
+                barrier.wait(timeout=4)
+                payload = dict(
+                    name=f'qa{idx}', ip=f'192.0.2.{idx}', port=22,
+                    asset_type='linux', auth_user='qa', auth_secret=secrets.token_hex(12),
+                )
+                return isinstance(call('/api/hosts', payload, expected=(200, 403)), dict)
+
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                assert sum(pool.map(create_host, (30, 31))) == 1
+            with SessionLocal() as db:
+                assert db.query(Host).count() == 30
+
+            print('OK community R34 smoke: boundary, auth, 4-role RBAC, notifications, approvals, 30-asset cap')
+        finally:
+            server.should_exit = True
+            t.join(5)
+            engine.dispose()
+
+
+if __name__ == '__main__':
+    main()

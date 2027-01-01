@@ -1,26 +1,27 @@
 ARG FRONTEND=web
 FROM node:22-alpine AS web
-WORKDIR /web
+WORKDIR /build/frontend
 COPY frontend/package*.json ./
 RUN npm ci --no-audit --no-fund
-COPY frontend/src ./src
-COPY frontend/index.html frontend/vite.config.js ./
+COPY backend/app/enterprise/license/plans.json /build/backend/app/enterprise/license/plans.json
+COPY frontend/ ./
 RUN npm run build
+
 FROM scratch AS prebuilt
-COPY frontend/dist /web/dist
+COPY frontend/dist /build/frontend/dist
+
 FROM ${FRONTEND} AS assets
 FROM python:3.11-slim
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
-WORKDIR /opt/community
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 AIBOTOPS_DATA_DIR=/app/backend/data
+WORKDIR /app/backend
 COPY backend/requirements.txt .
-RUN --mount=type=bind,source=backend,target=/src \
-    if [ -d /src/wheels ]; then pip install --no-index --find-links /src/wheels -r requirements.txt; else pip install --no-cache-dir --retries 5 --timeout 90 -r requirements.txt; fi
-RUN useradd -u 10001 -M ops && mkdir data security backups && chown ops data security backups
-COPY backend/main.py backend/metrics.py backend/guard.py backend/delivery.py backend/recovery.py backend/expert.py backend/registration.py backend/
-COPY --from=assets /web/dist frontend/dist/
-USER 10001
-EXPOSE 8180
-HEALTHCHECK --interval=15s --timeout=5s --start-period=8s --retries=3 \
-  CMD ["python","-c","import os,urllib.request as u,urllib.parse as p; h={'Host':p.urlsplit(os.environ['CE_ORIGIN']).netloc}; u.build_opener(u.ProxyHandler({})).open(u.Request('http://127.0.0.1:8180/api/health',headers=h),timeout=3)"]
-CMD ["python","-m","uvicorn","main:app","--app-dir","backend","--host","0.0.0.0","--port","8180","--no-proxy-headers","--no-access-log","--ws-max-size","65536"]
-
+RUN pip install --no-cache-dir --retries 5 --timeout 90 -r requirements.txt && \
+    useradd -u 10001 -M ops && mkdir -p /app/backend/data && chown 10001:10001 /app/backend/data && chmod 0700 /app/backend/data
+COPY backend/app /app/backend/app
+COPY backend/assets /app/backend/assets
+COPY --from=assets /build/frontend/dist /app/frontend/dist
+USER 10001:10001
+EXPOSE 8000
+HEALTHCHECK --interval=15s --timeout=5s --start-period=15s --retries=3 \
+  CMD ["python3","-B","-c","import urllib.request,json; d=json.load(urllib.request.urlopen('http://127.0.0.1:8000/api/health',timeout=3)); assert d['status']=='ok'"]
+CMD ["python3","-B","-m","uvicorn","app.main:app","--host","0.0.0.0","--port","8000","--no-access-log"]

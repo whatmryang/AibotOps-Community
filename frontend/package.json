@@ -1,11 +1,11 @@
 {
-  "name": "aibotops-community",
+  "name": "aibotops-web",
   "private": true,
-  "version": "0.4.0",
+  "version": "1.0.7",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
+    "dev": "vite --mode community",
+    "build": "vite build --mode community",
     "preview": "vite preview"
   },
   "dependencies": {

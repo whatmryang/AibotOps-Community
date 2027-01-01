@@ -6,7 +6,7 @@ permissions:
 jobs:
   docker:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -16,12 +16,7 @@ jobs:
         run: |
           set -eu
           export CE_TEST_DEMO=1
-          sh scripts/start.sh --waf
-          test "$(stat -c '%a' .env)" = 600
-          export CE_ADMIN_SECRET="$(sed -n 's/^CE_ADMIN_SECRET=//p' .env)"
-          test "${#CE_ADMIN_SECRET}" -eq 64
-          docker run --rm --network none -v "$PWD/test_smoke.py:/opt/community/test_smoke.py:ro" aibotops-community:local python test_smoke.py
-          docker run --rm --network none -v "$PWD/test_recovery.py:/opt/community/test_recovery.py:ro" aibotops-community:local python test_recovery.py
-          docker run --rm --network none -v "$PWD/test_services.py:/opt/community/test_services.py:ro" aibotops-community:local python test_services.py
+          sh scripts/start.sh
+          docker run --rm --network none -v "$PWD/test_smoke.py:/tmp/test_smoke.py:ro" aibotops-community:local python3 -B /tmp/test_smoke.py
           curl -fsS --retry 8 --retry-all-errors --retry-delay 2 http://127.0.0.1:8180/ -o /dev/null
           python3 test_compose.py

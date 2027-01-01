@@ -1,0 +1,64 @@
+import {ref,watch} from 'vue'
+import type {App} from 'vue'
+import {auth} from './auth'
+import english from './locales/en.json'
+
+export type Language='zh-CN'|'en'
+const dict: Record<string,string>=english
+const guest='aibotops.locale.v1'
+function key(){return auth.user ? guest+'.'+auth.user.org_id+'.'+auth.user.id : guest}
+function read(k:string){
+  try{const v=localStorage.getItem(k);if(v==='en'||v==='zh-CN')return v}catch{}
+}
+export const locale=ref<Language>(read(guest)||'zh-CN')
+watch(()=>auth.user?.id,()=>{locale.value=read(key())||read(guest)||'zh-CN'},{flush:'sync'})
+const links=Array.from(document.querySelectorAll<HTMLAnchorElement>('.site-links a')).map(el=>({el,original:el.textContent||''}))
+const linksEn:Record<string,string>={'晋元网络':'Jinyuan Network','cnaibot API网关':'CNAIbot API Gateway','AibotDRM视频加密':'AibotDRM','艾问学堂':'Aiwen Academy'}
+watch(locale,l=>{
+  for(const {el,original} of links)el.textContent=l==='en'?linksEn[original]||original:original
+
+  document.documentElement.lang=l
+  document.title=l==='en'?'AibotOps · AI Operations':'AibotOps · AI 运维平台'
+},{immediate:true})
+export function chooseLanguage(l:Language){
+  locale.value=l
+  try{localStorage.setItem(key(),l)}catch{}
+}
+export function englishText(value:string){
+  if(!value || !/[\u3400-\u9fff]/.test(value))return value
+  const k=value.trim()
+  const res=Object.prototype.hasOwnProperty.call(dict,k)?dict[k]:null
+  if(res!=null)return value.replace(k,()=>res)
+  if(/^关闭[^ ]{2,12}$/.test(k)&&dict[k.slice(2)])return 'Close '+dict[k.slice(2)]
+  if(/^近 \d+ (天|小时)$/.test(k))return 'Last '+k.split(' ')[1]+(k.endsWith('天')?' days':' hours')
+  const notes:[RegExp,string][]=[
+    [/^近 24 小时 ([\d,.]+) 条$/,'$1 in the last 24 hours'],
+    [/^未修复 (\d+) 个$/,'$1 open'],
+    [/^(\d+) 项执行中$/,'$1 running'],
+    [/^剩余 (\d+) 台$/,'$1 remaining'],
+    [/^(\d+) 台$/,'$1 assets'],
+    [/^共 (\d+) 人$/,'$1 users'],
+    [/^共 (\d+) 条$/,'$1 records'],
+    [/^请求总量 (.+)$/,'$1 requests'],
+    [/^(\d+) 台离线$/,'$1 offline'],
+    [/^(\d+) 个不可用$/,'$1 unavailable'],
+    [/^发布平台登记 (\d+) 个恢复点$/,'$1 registered restore points'],
+    [/^使用 S3 驱动，provider 选择 ([A-Za-z0-9_-]+)。指定存储桶.*$/,'Use the S3 driver with provider $1. Set the bucket, region and HTTPS endpoint.'],
+    [/^待审核 · (\d+)$/,'Pending review · $1'],
+    [/^更新于 (.+)$/,'Updated $1'],
+    [/^已过期 (\d+) 天$/,'Expired $1d ago'],
+    [/^(\d+) 天后到期$/,'Expires in $1d'],
+    [/^今天到期$/,'Expires today']
+  ]
+  for(const [pattern,replace] of notes)if(pattern.test(k))return k.replace(pattern,replace)
+  return value
+}
+export function ui<T>(value:T):T|string {
+  return locale.value==='en' && typeof value==='string' ? englishText(value) : value
+}
+export function languagePlugin(app:App){
+  app.config.globalProperties.$ui=ui
+}
+declare module 'vue' {
+  interface ComponentCustomProperties {$ui:typeof ui}
+}
