@@ -4,13 +4,27 @@
 
 ## Choose an edition
 
-- **Community:** one administrator, up to three reachable Linux hosts, key-based SSH, monitoring, incidents and a single-site Nginx gateway.
+- **Community** · One administrator, up to 30 assets. Manage Linux over SSH, check TCP connectivity and latency on other assets, run a single-site WAF, send group alerts, and test encrypted backups.
 - **Professional:** an operations team managing several kinds of assets across networks, with on-call rotations, inspections, approvals, remediation checks and client reports.
+Community includes encrypted console, security data and Linux export directory backups with restore drills. Storage is self-provided with no application quota. Live database files, system images and bare-metal restores are outside this workflow. [Guide](docs/GUIDE.en.md#backup-and-recovery).
+
 - **Enterprise:** all Professional capabilities, plus organizational data boundaries, per-organization AI quotas, authorized asset discovery and custom branding.
 
 These 53 entries cover features, licensing and support across the product line. Only Community ships in this repository. A dash means that the edition does not include the capability.
 
 [Hosts · 11](#hosts-and-connectivity) · [Security · 10](#security-center-and-waf) · [Monitoring · 11](#monitoring-and-alerts) · [AI and operations · 12](#ai-and-operations) · [Collaboration · 9](#audit-collaboration-and-delivery)
+
+<!-- JYCE-V4 -->
+| Edition | Registered assets | Software | Expert services |
+| --- | --- | --- | --- |
+| Community | 30 | Free forever | Per request |
+| Professional | 100 | CNY 1,980/year | Per request |
+| Enterprise | 500 | CNY 4,980/year | Priority response, quoted per request |
+| Custom | Unlimited | Contact sales | By agreement |
+
+One server, one separately registered database on it and one switch count as three assets. Restore points are excluded. Community has no software quota on self-provided backup storage. Commercial subscriptions, renewals and custom work follow the signed agreement. Existing contracts stand. Models, SMS and storage may incur separate charges.
+
+Custom scope is agreed by contract. The matrix compares the three standard packages.
 
 ## Cross-network access
 
@@ -24,21 +38,21 @@ Choose a route based on the task and which endpoint initiates the connection. A 
 | Direct Windows inspection | The platform connects to Windows over WinRM. | Check OS version, uptime, disk space by drive and PowerShell job output and exit codes. |
 | Device and database inspections | The platform reaches the SNMP, SSH or database endpoint. | Check interface status and counters or database version and uptime. A host heartbeat does not verify those services. |
 
-Community manages Linux hosts reachable over SSH. Professional and Enterprise add the other asset types and JyRelay.
+Community needs direct SSH or TCP connectivity. Professional and Enterprise add protocol-specific checks and JyRelay tasks.
 
 ## Hosts and connectivity
 
 | Capability and use | Community | Professional | Enterprise |
 | --- | --- | --- | --- |
-| **Managed hosts**<br>Count the machines to manage. Monitoring a Linux host does not add a separate database asset. | Up to 3 Linux hosts | Per license | Per license |
+| **Asset limit**<br>Each separately registered server, database instance or network device counts once. | Up to 30 assets | 100 assets | 500 assets |
 | **Cross-network tasks**<br>Community connects from the console. With JyRelay, the managed host connects out to a designated relay to receive tasks. | Direct connection | Outbound JyRelay | Outbound JyRelay |
 | **Private-only hosts**<br>Use a private address on a reachable network. Adding a host does not establish a route to it. | Existing route | Relay for tasks | Relay for tasks |
 | **Multiple sites**<br>Choose a route per site. Test background tasks and interactive terminals separately. | Existing route | Direct or relay | Direct or relay |
 | **Browser SSH**<br>Open a shell as the configured user. Every edition needs a reachable SSH endpoint. | Direct SSH | SSH route or tunnel | SSH route or tunnel |
 | **Linux authentication**<br>Community reads a local key file and verifies the server identity. Enter only the filename in the form. | SSH key | Key or password | Key or password |
-| **Windows hosts**<br>RDP provides a desktop connection file and a port check. WinRM collects OS and resource details and runs PowerShell jobs in batches. | — | RDP and WinRM | RDP and WinRM |
-| **Database assets**<br>Register MySQL, MariaDB, PostgreSQL, Oracle, SQL Server and Redis. Check connectivity, version and uptime separately from the host. | — | Instance checks | Instance checks |
-| **Network devices**<br>Read system details, interface status and byte counters on switches and routers over SNMP v2c. Use SSH for browser terminals and CLI checks. | — | SNMP v2c, SSH | SNMP v2c, SSH |
+| **Windows hosts**<br>RDP provides a desktop connection file and a port check. WinRM collects OS and resource details and runs PowerShell jobs in batches. | TCP availability and latency | RDP and WinRM | RDP and WinRM |
+| **Database assets**<br>Register MySQL, MariaDB, PostgreSQL, Oracle, SQL Server and Redis. Check connectivity, version and uptime separately from the host. | TCP availability and latency | Instance checks | Instance checks |
+| **Network devices**<br>Read system details, interface status and byte counters on switches and routers over SNMP v2c. Use SSH for browser terminals and CLI checks. | TCP availability and latency | SNMP v2c, SSH | SNMP v2c, SSH |
 | **Inventory import/export**<br>Bring in an existing inventory or export records for reconciliation. | — | CSV | CSV |
 | **Asset discovery**<br>Identify devices on authorized networks and verify ownership before enrollment. | — | — | Authorized networks |
 
@@ -102,11 +116,11 @@ Community manages Linux hosts reachable over SSH. Professional and Enterprise ad
 | **Branding**<br>Use organization or service-provider branding where licensed. | — | — | Per agreement |
 | **Software license**<br>Only Community source code is included here. Commercial editions are licensed separately. | Apache-2.0 | Commercial | Commercial |
 | **Deployment**<br>Run Community with Docker Compose or arrange a private commercial deployment. | Self-hosted | Private deployment | Private deployment |
-| **Support**<br>Use public issues for redacted questions. Commercial support follows the agreement. | GitHub Issues | Standard maintenance | Dedicated support and implementation |
+| **Support**<br>Use public issues for redacted questions. Commercial support follows the agreement. | GitHub Issues and optional quotes | Per request | Priority, per request |
 
 ## Licensing and migration
 
-Community is [Apache-2.0](LICENSE). Professional is listed at CNY 4,800 per license and Enterprise at CNY 9,800. Both commercial licenses are perpetual and include maintenance for the first year. Annual maintenance can be renewed at 20% of the license price after that. Model and SMS providers can charge separately. The signed agreement determines the scope of delivery.
+Community is licensed under [Apache-2.0](LICENSE). Optional registration is available in the console.
 
 Community data does not migrate automatically into a commercial edition. Plan the inventory, permissions, alert recipients, data retention and acceptance tests before switching.
 

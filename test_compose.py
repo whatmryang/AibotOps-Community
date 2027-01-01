@@ -22,7 +22,7 @@ def hit(path,status=200):
     if status==200:assert b'AibotOps Community' in content
 
 assert b'AibotOps' in request('/')
-assert request('/api/health')=={'ok':True,'version':'0.3.0'}
+assert request('/api/health')=={'ok':True,'version':'0.4.0'}
 request('/api/deliveries',status=401)
 request('/api/audit',status=401)
 request('/api/security',status=401)

@@ -21,5 +21,7 @@ jobs:
           export CE_ADMIN_SECRET="$(sed -n 's/^CE_ADMIN_SECRET=//p' .env)"
           test "${#CE_ADMIN_SECRET}" -eq 64
           docker run --rm --network none -v "$PWD/test_smoke.py:/opt/community/test_smoke.py:ro" aibotops-community:local python test_smoke.py
+          docker run --rm --network none -v "$PWD/test_recovery.py:/opt/community/test_recovery.py:ro" aibotops-community:local python test_recovery.py
+          docker run --rm --network none -v "$PWD/test_services.py:/opt/community/test_services.py:ro" aibotops-community:local python test_services.py
           curl -fsS --retry 8 --retry-all-errors --retry-delay 2 http://127.0.0.1:8180/ -o /dev/null
           python3 test_compose.py

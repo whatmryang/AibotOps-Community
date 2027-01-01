@@ -71,7 +71,15 @@ with tempfile.TemporaryDirectory() as temp:
         assert c.post('/api/hosts',json=host|{'identity':'../id'}).status_code==422
         for i in range(3):
             assert c.post('/api/hosts',json=host|{'port':port if i==0 else i+100}).status_code==200
+        for i in range(27):
+            kind=('windows','database','network')[i%3]
+            assert c.post('/api/hosts',json=host|{'kind':kind,'port':201+i}).status_code==200
+        assert c.get('/api/status').json()['limit']==30
         assert c.post('/api/hosts',json=host|{'port':104}).status_code==409
+        with patch.object(main.socket,'create_connection') as tcp:
+            assert c.post('/api/hosts/4/sample').json()['state']=='正常' and tcp.called
+        for i in range(4,31):assert c.delete('/api/hosts/'+str(i)).status_code==200
+        print('PASS 30 mixed assets, 31 refused and TCP availability')
         assert c.get('/api/orgs').status_code==404
         assert c.post('/api/deliveries/test/wecom').status_code==409
         base='/api/deliveries'

@@ -6,7 +6,7 @@ const stats=computed(()=>{
  const hosts=props.view.hosts
  const current=hosts.filter(h=>h.ts&&!h.stale)
  const normal=current.filter(h=>h.state==='正常').length
- return [['已接入主机',hosts.length+' / 3'],['指标正常',normal],['超限或采集失败',current.length-normal],['过期或未采集',hosts.length-current.length]]
+ return [['已接入资产',hosts.length+' / '+props.view.limit],['检查正常',normal],['超限或采集失败',current.length-normal],['过期或未采集',hosts.length-current.length]]
 })
 async function load(stack=[0],term=q.value.trim()){
  if(loading.value)return

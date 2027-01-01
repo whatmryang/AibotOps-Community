@@ -10,9 +10,12 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from metrics import parse_metrics
 import guard
-import delivery
+import delivery, recovery, socket, expert, registration
+from typing import Literal
+from threading import BoundedSemaphore
 
-VERSION='0.3.0'
+VERSION='0.4.0'
+LIMIT=30
 started=int(time.time())
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -27,6 +30,8 @@ bots=delivery.configured()
 sessions={}
 attempts={}
 busy=Lock()
+collecting=set()
+slots=BoundedSemaphore(6)
 
 @contextmanager
 def db():
@@ -70,7 +75,10 @@ async def lifetime(app):
             c.execute('ALTER TABLE hosts ADD COLUMN revision INTEGER NOT NULL DEFAULT 1')
         if 'threshold' not in {r['name'] for r in c.execute('PRAGMA table_info(samples)')}:
             c.execute('ALTER TABLE samples ADD COLUMN threshold INTEGER')
+        if 'kind' not in {r['name'] for r in c.execute('PRAGMA table_info(hosts)')}:
+            c.execute("ALTER TABLE hosts ADD COLUMN kind TEXT NOT NULL DEFAULT 'linux'")
         delivery.init(c)
+        recovery.init(c,DATA)
         for bot in bots.values():
             c.execute("""UPDATE deliveries SET status='obsolete',due=NULL,error='接收群已变更'
                        WHERE kind=? AND destination<>? AND status IN ('queued','retry','failed')""",
@@ -80,11 +88,14 @@ async def lifetime(app):
             await asyncio.sleep(60)
             with db() as c:
                 ids=[r[0] for r in c.execute('SELECT id FROM hosts')]
-            for i in ids:
-                try:await asyncio.to_thread(sample,i,'自动')
-                except HTTPException:continue
-                except Exception:log('采集异常',str(i))
-    tasks=[asyncio.create_task(loop())]
+            gate=asyncio.Semaphore(5)
+            async def one(i):
+                async with gate:
+                    try:await asyncio.to_thread(sample,i,'自动')
+                    except HTTPException:return
+                    except Exception:log('采集异常',str(i))
+            await asyncio.gather(*(one(i) for i in ids))
+    tasks=[asyncio.create_task(loop()),asyncio.create_task(vault.scheduler())]
     tasks.extend(asyncio.create_task(delivery.worker(db,bot)) for bot in bots.values() if bot.status!='off')
     try:yield
     finally:
@@ -110,6 +121,10 @@ def auth(req: Request):
     return key
 
 guard.register(app,auth,log)
+clear_preview=expert.register(app,auth,log)
+registration.register(app,auth,DATA,log)
+vault=recovery.Service(DATA,guard.ROOT,db,get,log,lambda h:connection(h))
+vault.register(app,auth)
 delivery.register(app,db,bots,auth,log)
 
 @app.get('/api/health')
@@ -168,10 +183,12 @@ async def login(body:Login,req: Request):
 @app.post('/api/logout')
 async def logout(key=Depends(auth)):
     sessions.pop(key,None)
+    clear_preview(key)
     log('退出登录')
     return {'ok':True}
 
 class Host(BaseModel):
+    kind:Literal['linux','database','network','windows']='linux'
     name:str=Field(min_length=1,max_length=40,pattern=r'^[\w .-]+$')
     address:str=Field(max_length=200,pattern=r'^[a-zA-Z0-9][a-zA-Z0-9.-]*$')
     port:int=Field(ge=1,le=65535)
@@ -192,7 +209,7 @@ def status(key=Depends(auth)):
             recent=c.execute('SELECT * FROM samples WHERE host=? ORDER BY id DESC LIMIT 60',(h['id'],))
             h['samples']=[dict(dict(r),facts=json.loads(r['facts'])) for r in recent]
             h['stale']=bool(h['ts'] and time.time()-h['ts']>180)
-        return dict(edition='community',version=VERSION,started=started,hosts=hosts,limit=3,ai=bool(URL and MODEL and APIKEY),
+        return dict(edition='community',version=VERSION,started=started,hosts=hosts,limit=LIMIT,ai=bool(URL and MODEL and APIKEY),
               feishu=bots['feishu'].status=='ready',channels=[delivery.NAMES[k] for k,b in bots.items() if b.status=='ready'],
               audit=[dict(r) for r in c.execute('SELECT * FROM audit ORDER BY rowid DESC LIMIT 80')])
 
@@ -201,8 +218,8 @@ def add(h:Host,key=Depends(auth)):
     if not h.name.strip():raise HTTPException(422,'请输入名称')
     with db() as c:
         c.execute('BEGIN IMMEDIATE')
-        if c.execute('SELECT count(*) FROM hosts').fetchone()[0]>=3:raise HTTPException(409,'社区版最多管理 3 台主机')
-        try:c.execute('INSERT INTO hosts(name,address,port,username,identity,threshold) VALUES(?,?,?,?,?,?)',(h.name,h.address,h.port,h.username,h.identity,h.threshold))
+        if c.execute('SELECT count(*) FROM hosts').fetchone()[0]>=LIMIT:raise HTTPException(409,'社区版最多管理 30 项资产')
+        try:c.execute('INSERT INTO hosts(name,address,port,username,identity,threshold,kind) VALUES(?,?,?,?,?,?,?)',(h.name,h.address,h.port,h.username,h.identity,h.threshold,h.kind))
         except sqlite3.IntegrityError:raise HTTPException(409,'该地址和端口已存在')
     log('新增主机',h.name)
     return {'ok':True}
@@ -214,19 +231,20 @@ def update(i:int,h:HostUpdate,key=Depends(auth)):
         c.execute('BEGIN IMMEDIATE')
         old=c.execute('SELECT * FROM hosts WHERE id=?',(i,)).fetchone()
         if not old or old['revision']!=h.revision:raise HTTPException(409,'主机已更新，请重新载入')
+        if old['kind']!=h.kind:raise HTTPException(409,'类型不可变更，请另建资产')
         changed=[k for k in Host.model_fields if old[k]!=getattr(h,k)]
         if not changed:return dict(id=i)
         replace='port' in changed or 'address' in changed
         delivery.invalidate(c,i)
-        values=(h.name,h.address,h.port,h.username,h.identity,h.threshold)
+        values=(h.name,h.address,h.port,h.username,h.identity,h.threshold,h.kind)
         try:
             if replace:
                 # A different endpoint must not inherit old incident links or metrics.
                 c.execute('DELETE FROM samples WHERE host=?',(i,))
                 c.execute('DELETE FROM hosts WHERE id=?',(i,))
-                i=c.execute('INSERT INTO hosts(name,address,port,username,identity,threshold) VALUES(?,?,?,?,?,?)',values).lastrowid
+                i=c.execute('INSERT INTO hosts(name,address,port,username,identity,threshold,kind) VALUES(?,?,?,?,?,?,?)',values).lastrowid
             else:
-                c.execute('UPDATE hosts SET name=?,address=?,port=?,username=?,identity=?,threshold=?,revision=revision+1 WHERE id=?',(*values,i))
+                c.execute('UPDATE hosts SET name=?,address=?,port=?,username=?,identity=?,threshold=?,kind=?,revision=revision+1 WHERE id=?',(*values,i))
                 if set(changed)-{'name'}:
                     c.execute("UPDATE hosts SET ts=NULL,state='未采集',facts='{}' WHERE id=?",(i,))
         except sqlite3.IntegrityError:raise HTTPException(409,'该地址和端口已存在')
@@ -244,6 +262,7 @@ def remove(i:int,key=Depends(auth)):
     return {'ok':True}
 
 def connection(h):
+    if h['kind']!='linux':raise HTTPException(409,'仅 Linux 支持 SSH 操作')
     p=KEYS/h['identity']
     if p.is_symlink() or not p.is_file() or p.resolve().parent!=KEYS.resolve():raise ValueError('identity')
     client=paramiko.SSHClient()
@@ -278,16 +297,24 @@ def read_metrics(h):
     return {k:m[k+'_percent'] for k in ('cpu','mem','disk')}
 
 def sample(i,source='手动'):
-    if not busy.acquire(False):raise HTTPException(409,'正在采集，稍后重试')
+    with busy:
+        if i in collecting or not slots.acquire(False):raise HTTPException(409,'正在采集，稍后重试')
+        collecting.add(i)
     try:
         h=get(i)
         hint=''
         try:
-            facts=read_metrics(h)
-            high=[lab for k,lab in [('cpu','CPU'),('mem','内存'),('disk','磁盘')] if facts[k]>=h['threshold']]
-            state='、'.join(high)+'超限' if high else '正常'
+            if h['kind']=='linux':
+                facts=read_metrics(h)
+                high=[lab for k,lab in [('cpu','CPU'),('mem','内存'),('disk','磁盘')] if facts[k]>=h['threshold']]
+                state='、'.join(high)+'超限' if high else '正常'
+            else:
+                start=time.monotonic()
+                with socket.create_connection((h['address'],h['port']),timeout=5):
+                    facts={'tcp_ms':round((time.monotonic()-start)*1000,1)}
+                state='正常'
         except Exception as exc:
-            facts={};state='采集失败';hint=sample_error(exc)
+            facts={};state='采集失败';hint=sample_error(exc) if h['kind']=='linux' else '登记的 TCP 服务不可达'
         now=int(time.time())
         payload=json.dumps(facts)
         with db() as c:
@@ -301,7 +328,10 @@ def sample(i,source='手动'):
             log(state,h['name'])
             if state!='正常':guard.record('监控',state,h['name'],'请核查',i)
         return {'state':state}
-    finally:busy.release()
+    finally:
+        with busy:
+            collecting.discard(i)
+            slots.release()
 
 @app.post('/api/hosts/{i}/sample')
 def collect(i:int,key=Depends(auth)):
@@ -310,6 +340,7 @@ def collect(i:int,key=Depends(auth)):
 @app.post('/api/hosts/{i}/explain')
 def explain(i:int,key=Depends(auth)):
     h=get(i)
+    if h['kind']!='linux':raise HTTPException(409,'仅支持 Linux 资源指标')
     if not URL.startswith('https://') or not MODEL or not APIKEY:raise HTTPException(409,'请配置模型 HTTPS 接口')
     if not json.loads(h['facts']) or not h['ts'] or time.time()-h['ts']>180:
         raise HTTPException(409,'请重新采集最新指标')
@@ -333,6 +364,7 @@ async def terminal(ws:WebSocket,i:int):
         key=await asyncio.wait_for(ws.receive_text(),5)
         if sessions.get(key,0)<=time.time():return
         h=get(i)
+        if h['kind']!='linux':return
         cli=await asyncio.to_thread(connection,h)
         ch=await asyncio.to_thread(cli.invoke_shell,term='xterm-256color',width=100,height=30)
         ch.settimeout(6)

@@ -94,6 +94,21 @@ Test [waf/site.conf](../waf/site.conf) in isolation. Retain the internal authori
 
 </details>
 
+## Backup and recovery
+
+1. **Choose a source.** Each separately registered asset counts toward the 30-asset limit. Windows, database and network entries check TCP reachability and latency. Linux uses SSH. Console backups cover inventory, history, incidents, WAF policies and audit records. Store credentials, bot settings, SSH keys and backup keys separately.
+2. **Provide independent storage.** The default Docker volume is `backups` on the deployment host. To use a mounted disk, verify its mount and capacity, grant container UID 10001 write access to the dedicated directory, set `CE_VAULT_PATH=/mnt/ops-vault` in `.env`, then redeploy. Verify the actual mount before each run. Move and check existing archives before switching paths. There is no application storage quota. Monitor free space for backups and restores and manage retention.
+3. **Keep the key separate.** Save an independent, protected copy of `/opt/community/data/backup.key` after initialization. Keep it out of the repository and away from the archives. Losing the key makes the original backups unusable. Preserve data and archive volumes during migrations.
+4. **Optional Linux exports.** Set `CE_EXPORT_DIR=/srv/export` in `.env` and redeploy. Use a least-privilege SFTP account to read completed, authorized regular files from that same dedicated path on each selected Linux host. Export databases with their native tools first. Avoid live data files.
+5. **Verify and restore.** In **容灾备份** choose a source and run **立即备份**. Use **校验** for a read-back check and **恢复演练** for a temporary restore that cleans up after verification. **隔离恢复** keeps the new directory in the data volume for inspection without overwriting originals. Import database exports into a test instance and run application checks separately. System images and bare-metal recovery are outside this workflow.
+6. **Schedule.** Set a daily hour in Beijing time per source and optionally run a restore drill after each scheduled backup. Scheduling is off by default. If interrupted, check history and space before retrying.
+
+For offline recovery, install the dependencies in `backend/requirements.txt` in an isolated environment. Use the original archive name, a secure key path and a new directory under a writable parent. Adjust the example paths, then verify the restored files before use.
+
+```sh
+python3 backend/recovery.py "/vault/REPLACE_WITH_ARCHIVE_ID.abv" /secure/backup.key /restore/new-copy
+```
+
 ## Connection and data paths
 
 | Component | Connection | Check |
@@ -201,6 +216,18 @@ Set the three model settings in the configuration table above in `.env` and reru
 ![The host view showing an example AI response below the three cards](images/explain.png)
 
 *The example uses a local mock response. Utilization alone cannot identify the directory or process responsible.*
+
+## Registration and expert assistance
+
+Under **版本与授权**, choose **获取社区版授权** to request a free certificate. Read the [terms and privacy notice ](TERMS.en.md) before confirming. The website signs the certificate and the console saves and verifies it locally. Skipping registration, working offline or withdrawing leaves all Community features available. No automatic installation reports, periodic pings or inventory uploads.
+
+![Editions, asset limits, subscription prices and support links ](images/community-versions.png)
+
+**专家运维服务** offers per-request quotes for server incidents, OS maintenance, database tuning, data recovery, hardening, incident response and networking. Disaster recovery projects and ongoing support are quoted separately. An incident shortcut only selects a service. Review your own redacted text locally, then confirm to submit the quote to JYOps and notify support via Feishu. This grants no remote access and places no order. Set `CE_EXPERT_ENABLED=0` in `.env` and redeploy to disable in-app requests. Commercial links open a chat on the website. Messages are sent only when you choose to send them.
+
+![Support catalog and quote preview workflow ](images/community-expert.png)
+
+Registration needs outbound HTTPS to www.jyops.cn only when requested. Protect community-registration.seed and community-registration.code in the data volume. Withdraw before removing the volume if needed. Never clone these files into another installation. The console database archive excludes both files.
 
 ## Editions and license
 

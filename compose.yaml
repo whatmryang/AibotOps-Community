@@ -11,6 +11,9 @@ services:
     cap_drop: ["ALL"]
     security_opt: ["no-new-privileges:true"]
     environment:
+      CE_EXPERT_ENABLED: ${CE_EXPERT_ENABLED:-1}
+      CE_VAULT: /opt/community/backups
+      CE_EXPORT_DIR: ${CE_EXPORT_DIR:-}
       CE_SECURITY_DIR: /opt/community/security
       CE_ADMIN_SECRET: ${CE_ADMIN_SECRET:?请先设置随机管理口令}
       CE_ORIGIN: ${CE_ORIGIN:-http://127.0.0.1:8180}
@@ -23,10 +26,12 @@ services:
       CE_MODEL: ${CE_MODEL:-}
       CE_MODEL_KEY: ${CE_MODEL_KEY:-}
     volumes:
+      - ${CE_VAULT_PATH:-backups}:/opt/community/backups
       - store:/opt/community/data
       - security:/opt/community/security
       - ./keys:/opt/community/keys:ro
 volumes:
   store: {}
+  backups: {}
   security: {}
 

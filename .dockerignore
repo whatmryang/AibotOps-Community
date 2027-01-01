@@ -3,6 +3,9 @@
 backend/*
 !backend/main.py
 !backend/delivery.py
+!backend/recovery.py
+!backend/expert.py
+!backend/registration.py
 !backend/guard.py
 !backend/metrics.py
 !backend/requirements.txt
@@ -24,4 +27,9 @@ frontend/src/*
 !frontend/src/History.vue
 !frontend/src/Operations.vue
 !frontend/src/Delivery.vue
+!frontend/src/Recovery.vue
+!frontend/src/Expert.vue
+!frontend/src/Editions.vue
+!frontend/src/terms.txt
+!frontend/src/privacy.txt
 

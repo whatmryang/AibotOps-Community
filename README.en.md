@@ -1,24 +1,70 @@
-![AibotOps Community Edition • AI-assisted operations and security](docs/images/aibotops-community.png)
+# AibotOps · IT infrastructure operations and security
 
-[简体中文](README.md) · [Assets](#assets-and-connections) · [Cross-network operations](#cross-network-operations) · [Alert channels](#alert-channels) · [Capabilities](#capabilities) · [Community screenshots](#community-in-action) · [Editions](VERSIONS.en.md) · [Docker quick start](#docker-quick-start) · [Product site](https://www.jyops.cn/en/products.html#aibotops)
+**Run jobs across networks, pause a rollout when a canary fails, and prove that a backup can be restored.**
 
-# AibotOps · AI-assisted operations and security
+[JYOps](https://www.jyops.cn/en/) built AibotOps on more than a decade of infrastructure operations and security work. Engineers can inspect servers, databases and network devices, investigate incidents, plan changes and show customers what passed the final checks.
 
-**Manage Linux and Windows servers, databases, switches and routers from one console.** [JYOps](https://www.jyops.cn/en/) built AibotOps to bring inventory, monitoring, alerting, security, AI diagnostics and automated jobs together. Organize assets across data centers, cloud environments and branch offices. Use JyRelay to deliver tasks to servers on private networks.
+[简体中文](README.md) · [Docker quick start](#docker-quick-start) · [Community screenshots](#community-in-action) · [Cross-network jobs](#cross-network-operations) · [Alerts](#alert-channels) · [Capabilities](#capabilities) · [Editions](VERSIONS.en.md) · [Website](https://www.jyops.cn/en/products.html#aibotops)
 
-**Alert channels include Feishu, WeCom, DingTalk, SMS, email and generic webhooks.** A rule can notify a team chat first and escalate to the on-call lead by SMS if nobody acknowledges the alert. [See channel availability by edition](#alert-channels).
+## Three field scenarios
 
-Suppose a branch reports slow checkout transactions. An operator can check the switch uplink, review resource usage on the Windows application server and test SQL Server connectivity. Logs and recent changes help narrow down the cause. If multiple hosts need a change, the team can approve the plan, test it on one host and check the service before releasing the next batch.
+**A branch reports slow transactions.** CPU looks normal and the database port responds. In Professional, compare switch counters, Windows resource use and SQL Server instance status. Ask the AI assistant to organize evidence from logs and recent changes. Check an actual transaction before closing the incident.
 
-| Edition | Designed for | Key capabilities |
+**A configuration change affects dozens of servers.** In Professional, clients on private networks receive jobs over JyRelay. Start with one machine and approve the next batch after checking its output. A failed batch pauses pending work. Review individual results before retrying or running a previously approved rollback script. [See the rollout workflow](#rolling-out-a-change-in-batches).
+
+**A backup finished. Can you restore it?** Community can encrypt console data or stable files exported on Linux, then restore and verify them in a separate directory. This screenshot shows a completed drill in a Docker instance using test data. The temporary copy has been removed.
+
+![Community recovery drill with the source, schedule, archive size, test result and isolated restore action](docs/images/community-recovery.png)
+
+![Community asset monitoring and incident support with demo data](docs/images/community-assets.png)
+
+## Choose an edition
+
+| Edition | Environment | Capabilities |
 | --- | --- | --- |
-| **Community · this repository** | One administrator and up to three Linux hosts | Direct SSH, metric trends, Feishu / WeCom / DingTalk alerts, AI insights, a browser terminal, audit history and a single-site WAF. [Deploy with Docker](#docker-quick-start). |
-| **Professional** | Teams operating multiple sites, cloud servers and branch networks | Windows, databases and network devices, JyRelay tasks, multi-channel alerts and escalation, inspections, security response, automation and approvals. |
-| **Enterprise** | Organizations with several departments or service providers with multiple clients | Professional capabilities plus tenant isolation, discovery on authorized networks, per-organization AI quotas and custom branding. |
+| **Community · this repository** | One administrator, up to 30 assets | Linux SSH terminals and metrics, TCP checks for other assets, security events, a single-site WAF, Feishu / WeCom / DingTalk alerts, AI metric analysis, audit history, encrypted backups and isolated restores. |
+| **Professional** | Teams managing branch offices, data centers and cloud workloads | Windows, database and network inspections, cross-network jobs, approvals, staged changes, security response, notification escalation, session replay and reports. |
+| **Enterprise** | Service providers or organizations with multiple departments | Professional capabilities plus tenant isolation, discovery on authorized networks, organization-level AI quotas and custom branding. |
+| **Custom** | Unlimited assets | Integrations, delivery and support agreed per project. |
 
-Professional and Enterprise are separately licensed for private deployment. [Compare 53 capabilities, licensing and support terms](VERSIONS.en.md).
+| Edition | Registered assets | Software | Expert services |
+| --- | --- | --- | --- |
+| Community | 30 | Free forever | Per request |
+| Professional | 100 | CNY 1,980/year | Per request |
+| Enterprise | 500 | CNY 4,980/year | Priority response, quoted per request |
+| Custom | Unlimited | Contact sales | By agreement |
+
+One server, one separately registered database on it and one switch count as three assets. Restore points are excluded. Community has no software quota on self-provided backup storage. Commercial subscriptions, renewals and custom work follow the signed agreement. Existing contracts stand. Models, SMS and storage may incur separate charges.
+
+[Full edition matrix](VERSIONS.en.md)
+
+## Docker quick start
+
+Use Git, OpenSSL, Docker, BuildKit and Docker Compose v2.20+ in a Linux, macOS or Windows WSL shell.
+
+```sh
+git clone --depth 1 https://github.com/whatmryang/AibotOps-Community.git
+cd AibotOps-Community
+sh scripts/start.sh --waf
+```
+
+On a fresh installation, the script creates `CE_ADMIN_SECRET` in the project’s `.env` file by default. Use it to sign in to the [console](http://127.0.0.1:8180/) on the deployment machine. Omit `--waf` for a console-only setup. **Keep management ports private. Never share passwords, keys or webhooks.**
+
+**No spare host?** Start with `--waf`, open the [local demo](http://127.0.0.1:8188/) and [test logging, blocking and a permitted request](docs/GUIDE.en.md#security-center-and-waf).
+
+## Registration and expert assistance
+
+Under **版本与授权**, choose **获取社区版授权** to request a free certificate. Read the [terms and privacy notice](docs/TERMS.en.md) before confirming. The website signs the certificate and the console saves and verifies it locally. Skipping registration, working offline or withdrawing leaves all Community features available. No automatic installation reports, periodic pings or inventory uploads.
+
+![Editions, asset limits, subscription prices and support links](docs/images/community-versions.png)
+
+**专家运维服务** offers per-request quotes for server incidents, OS maintenance, database tuning, data recovery, hardening, incident response and networking. Disaster recovery projects and ongoing support are quoted separately. An incident shortcut only selects a service. Review your own redacted text locally, then confirm to submit the quote to JYOps and notify support via Feishu. This grants no remote access and places no order. Set `CE_EXPERT_ENABLED=0` in `.env` and redeploy to disable in-app requests. Commercial links open a chat on the website. Messages are sent only when you choose to send them.
+
+![Support catalog and quote preview workflow](docs/images/community-expert.png)
 
 ## Assets and connections
+
+Community uses SSH for Linux. Windows servers, database instances and network devices support TCP reachability and connection latency checks. The table includes the deeper checks available in Professional and Enterprise.
 
 | Asset | Connection and availability | What operators can do |
 | --- | --- | --- |
@@ -41,7 +87,7 @@ Interactive access uses separate routes. Browser SSH needs a path from the platf
 
 ## Alert channels
 
-**Community 0.3** sends host alerts and recoveries to Feishu, WeCom and DingTalk group bots. Configure one group per channel and enable any combination of the three. [Set up group bots](docs/GUIDE.en.md#group-bot-setup).
+**Community** sends host alerts and recoveries to Feishu, WeCom and DingTalk group bots. Configure one group per channel and enable any combination of the three. [Set up group bots](docs/GUIDE.en.md#group-bot-setup).
 
 **Professional and Enterprise** support every channel below and allow separate destinations for the initial alert and escalation.
 
@@ -70,9 +116,11 @@ These team workflows apply to Professional and Enterprise. [See the open-source 
 | [Inspections and reporting](VERSIONS.en.md#ai-and-operations) | Run OS, database, middleware or security baseline templates. Summarize inventory, alerts, findings and shifts in PDF reports for handover and customer review. |
 | [Access and audit](VERSIONS.en.md#audit-collaboration-and-delivery) | Separate viewing, execution and approval permissions. Trace jobs to audit events and replay recorded sessions with permission. Enterprise also separates assets and data by organization. |
 
-> **Community v0.3.0** adds WeCom and DingTalk group bots, optional Feishu and DingTalk signing, per-channel delivery tracking, automatic retries and manual resend. Existing Feishu settings still work. [Upgrade and rollback guide](docs/GUIDE.en.md#upgrades-and-rollback).
+> **Community alerts** since v0.3.0 include WeCom and DingTalk group bots, optional Feishu and DingTalk signing, per-channel delivery tracking, automatic retries and manual resend. Existing Feishu settings still work. [Upgrade and rollback guide](docs/GUIDE.en.md#upgrades-and-rollback).
 
 ## Community in action
+
+The examples below use earlier Community demo screens. Navigation and asset limits have since changed.
 
 These screenshots use the Chinese Community UI with local demonstration data for hosts, events and AI responses.
 
@@ -159,25 +207,13 @@ With the required executor and license enabled, platform administrators can pref
 
 Both instances share the host and database. A host or database outage needs separate recovery. Existing SSH and WebSocket sessions may require reconnection. Rolling back the application preserves database writes.
 
-## Docker quick start
-
-Use Git, OpenSSL, Docker, BuildKit and Docker Compose v2.20+ in a Linux, macOS or Windows WSL shell.
-
-```sh
-git clone --depth 1 https://github.com/whatmryang/AibotOps-Community.git
-cd AibotOps-Community
-sh scripts/start.sh --waf
-```
-
-On a fresh installation, the script creates `CE_ADMIN_SECRET` in the project’s `.env` file by default. Use it to sign in to the [console](http://127.0.0.1:8180/) on the deployment machine. Omit `--waf` for a console-only setup. **Keep management ports private. Never share passwords, keys or webhooks.**
-
-**No spare host?** Start with `--waf`, open the [local demo](http://127.0.0.1:8188/) and [test logging, blocking and a permitted request](docs/GUIDE.en.md#security-center-and-waf).
+**Platform database recovery.** An authorized deployment with the recovery worker can combine a PostgreSQL 16 base backup with archived WAL, select a covered point in time and test recovery in isolation. Remote replication and backup require separate infrastructure and authorization. This workflow covers the AibotOps database only.
 
 ## Operations
 
 For an existing Git installation, back up your data and run `git pull --ff-only && sh scripts/start.sh --waf`. Omit `--waf` for console-only installations. Expect a brief interruption. See [upgrade checks and image rollback](docs/GUIDE.en.md#upgrades-and-rollback).
 
-The `store` volume holds hosts and audit records; the `security` volume holds incidents and policies. Back up `keys/` and `.env` separately and keep them private.
+Keep a separate copy of the recovery key. The `backups` volume holds archives, `store` holds hosts and audit records, and `security` holds incidents and policies. Back up `keys/` and `.env` separately and keep them private.
 
 [Setup and troubleshooting](docs/GUIDE.en.md) · [AI and notifications](docs/GUIDE.en.md#operations) · [Local tests](test_smoke.py) · [Docker integration tests](.github/workflows/docker-smoke.yml) · [Report an issue](https://github.com/whatmryang/AibotOps-Community/issues)
 

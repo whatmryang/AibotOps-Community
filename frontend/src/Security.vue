@@ -1,7 +1,7 @@
 <script setup>
 import {ref,onMounted,onUnmounted} from 'vue'
 const props=defineProps({request:Function,hosts:Array})
-defineEmits(['locate'])
+defineEmits(['locate','expert'])
 const review=ref(null),note=ref('')
 const filter=ref('全部'),pending=ref(false),data=ref(null),draft=ref(null),msg=ref(''),error=ref(''),saving=ref(false)
 const revision=ref(0),q=ref(''),query=ref('')
@@ -56,7 +56,7 @@ onUnmounted(()=>clearInterval(timer))
 <p v-if="!data.events.length">当前筛选下暂无安全事件</p>
 <div class="incident" v-for="r in data.events" :key="r.id">
  <small>{{new Date(r.last*1000).toLocaleString('zh-CN',{hour12:false})}}</small><b>{{r.category}}</b><div>{{r.reason}} · {{r.total}} 次<br><small>{{r.src}}</small></div>
- <span>{{r.action}}</span><button v-if="!r.resolved" @click="review=r;note=''">确认处理</button><span v-else :title="stamp(r.resolved)">已处理</span>
+ <span>{{r.action}} <button v-if="!r.resolved" @click="$emit('expert','security')">申请专家协助</button></span><button v-if="!r.resolved" @click="review=r;note=''">确认处理</button><span v-else :title="stamp(r.resolved)">已处理</span>
  <div class="wide" v-if="r.host_id&&hosts.some(h=>h.id===r.host_id)"><button @click="$emit('locate',r.host_id)">查看主机</button>　<small>当前状态 · {{hosts.find(h=>h.id===r.host_id).stale?'数据过期':hosts.find(h=>h.id===r.host_id).state}}</small></div>
  <small class="wide" v-if="r.note">{{stamp(r.resolved)}}　{{r.note}}</small>
  <div class="wide review" v-if="review?.id===r.id&&!r.resolved">
