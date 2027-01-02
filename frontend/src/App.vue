@@ -36,7 +36,7 @@
       </div>
     </aside>
     <main>
-      <div v-if="demo" class="demo-note"><span>社区版体验 R50 · 样例数据只读</span><button @click="goSettings('edition')">版本与授权 ↗</button></div>
+      <div v-if="demo" class="demo-note"><span>社区版体验 R53 · 样例数据只读</span><button @click="goSettings('edition')">版本与授权 ↗</button></div>
       <div class="topbar">
         <button class="icon-btn desktop-icon" :title="collapsed?'展开导航':'折叠导航'" @click="collapsed=!collapsed"><UiIcon :name="collapsed?'expand':'fold'" :size="18"/></button>
         <button class="icon-btn mobile-icon" aria-label="打开菜单" @click="drawer=true"><UiIcon name="menu" :size="20"/></button>
@@ -145,6 +145,9 @@ import ComplianceOpsPage from './pages/ComplianceOpsPage.vue'
 import RunbookOpsPage from './pages/RunbookOpsPage.vue'
 import DbPerfOpsPage from './pages/DbPerfOpsPage.vue'
 import MiddlewareOpsPage from './pages/MiddlewareOpsPage.vue'
+import AccessGovernancePage from './pages/AccessGovernancePage.vue'
+import LogAnalyticsPage from './pages/LogAnalyticsPage.vue'
+import SlaAcceptPage from './pages/SlaAcceptPage.vue'
 import DiscoveryPage from './pages/DiscoveryPage.vue'
 import ScriptsPage from './pages/ScriptsPage.vue'
 import CommercialPage from './pages/CommercialPage.vue'
@@ -274,6 +277,8 @@ const subTabState = reactive<Record<string, string>>({
   service: 'service',
   jobs: 'jobs',
   scripts: 'scripts',
+  logwatch: 'logwatch',
+  report: 'report',
   inspection: 'inspection',
   tickets: 'tickets',
 })
@@ -318,9 +323,18 @@ const WORKSPACES: Record<string, SubTabDef[]> = {
     { key: 'jobs', label: '任务审批队列', comp: JobsPage, allowed: () => !demo && !requiredTier('jobs') },
     { key: 'change_ops', label: '变更单与封网窗口', comp: ChangeWindowPage, wrap: true, allowed: () => !demo && sectionEnabled('change_ops') },
   ],
+  logwatch: [
+    { key: 'logwatch', label: '实时关键词盯防', comp: LogWatchPage, allowed: () => true },
+    { key: 'log_analytics', label: '日志聚类与隐私巡检', comp: LogAnalyticsPage, wrap: true, allowed: () => !demo && sectionEnabled('log_analytics') },
+  ],
   vuln: [
     { key: 'vuln', label: '漏洞扫描与修复', comp: VulnPage, allowed: () => !demo && !requiredTier('vuln') },
     { key: 'compliance_ops', label: '等保与基线合规', comp: ComplianceOpsPage, wrap: true, allowed: () => !demo && sectionEnabled('compliance_ops') },
+    { key: 'access_gov', label: '特权账号与端口基线', comp: AccessGovernancePage, wrap: true, allowed: () => !demo && sectionEnabled('access_gov') },
+  ],
+  report: [
+    { key: 'report', label: '日常与月度报表', comp: ReportPage, allowed: () => !demo && !requiredTier('report') },
+    { key: 'sla_accept', label: 'SLA 履约与交付验收', comp: SlaAcceptPage, wrap: true, allowed: () => !demo && sectionEnabled('sla_accept') },
   ],
   inspection: [
     { key: 'inspection', label: '全量巡检', comp: InspectionPage, allowed: () => !demo && !requiredTier('inspection') },
@@ -348,6 +362,9 @@ const SUB_ROUTE_MAP: Record<string, { parent: string; sub?: string; settings?: s
   runbook_ops: { parent: 'scripts', sub: 'runbook_ops' },
   db_perf: { parent: 'inspection', sub: 'db_perf' },
   middleware_ops: { parent: 'service', sub: 'middleware_ops' },
+  access_gov: { parent: 'vuln', sub: 'access_gov' },
+  log_analytics: { parent: 'logwatch', sub: 'log_analytics' },
+  sla_accept: { parent: 'report', sub: 'sla_accept' },
   incident_ops: { parent: 'duty', sub: 'incident_ops' },
   cert_slo: { parent: 'service', sub: 'cert_slo' },
   change_ops: { parent: 'jobs', sub: 'change_ops' },
@@ -563,7 +580,9 @@ function itemSearchText(n: any, groupTitle: string): string {
     parts.push('账号与权限 账户与权限 用户与权限 用户管理 角色权限对比 角色权限矩阵 roles matrix users iam')
     if (!demo && isPlatformAdmin() && !requiredTier('orgs')) parts.push('租户管理 租户与配额 orgs tenants')
   }
-  if (n.key === 'vuln') parts.push('漏洞修复 等保 基线 合规 密评 豁免 测评答复 vulnerability compliance mlps cis tls')
+  if (n.key === 'vuln') parts.push('漏洞修复 等保 基线 合规 密评 豁免 测评答复 特权账号 ssh 公钥 指纹 监听端口 白名单 vulnerability compliance mlps cis tls access governance ssh key sudo port')
+  if (n.key === 'logwatch') parts.push('日志监控 关键词 盯防 日志聚类 模板 异常 隐私 泄露 脱敏 logwatch cluster drain pii secret')
+  if (n.key === 'report') parts.push('运维报表 日报 周报 月报 sla 履约 交付 验收 契约 签字 report acceptance contract')
   if (n.key === 'settings') {
     parts.push('通知人 收件人 联系方式 告警通知 值班联系 审批通知 数据保留 用量统计 webhook approval retention usage notifications duty contacts')
     if (demo || isPlatformAdmin()) parts.push('模型 路由 AI 服务 授权 版本 专业运维 专家运维 models license version expert support')
@@ -635,8 +654,15 @@ function navTo(n: any) {
     else if (/网络|交换机|路由器|漂移|net.?config|vrp|comware|ios/i.test(q)) openByKey('net_config')
     else openByKey('backup')
   } else if (n.key === 'vuln') {
-    if (/等保|基线|合规|密评|豁免|答复|compliance|mlps|cis/i.test(q)) openByKey('compliance_ops')
+    if (/特权|公钥|指纹|端口|sudo|ssh|access|port/i.test(q)) openByKey('access_gov')
+    else if (/等保|基线|合规|密评|豁免|答复|compliance|mlps|cis/i.test(q)) openByKey('compliance_ops')
     else openByKey('vuln')
+  } else if (n.key === 'logwatch') {
+    if (/聚类|隐私|泄露|脱敏|模板|cluster|drain|pii/i.test(q)) openByKey('log_analytics')
+    else openByKey('logwatch')
+  } else if (n.key === 'report') {
+    if (/sla|履约|验收|契约|签字|accept/i.test(q)) openByKey('sla_accept')
+    else openByKey('report')
   } else if (n.key === 'duty') {
     if (/事件|闭环|交接|归并|影响|incident|handoff|blast/i.test(q)) openByKey('incident_ops')
     else openByKey('duty')

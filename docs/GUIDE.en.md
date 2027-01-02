@@ -1,4 +1,4 @@
-# AibotOps Community Setup & Operations Guide (R50 / V1.4.0)
+# AibotOps Community Setup & Operations Guide (R53 / V1.5.0)
 
 [Back to README](../README.en.md) · [简体中文](GUIDE.md) · [Edition Matrix](../VERSIONS.en.md) · [Live Demo](https://ops.jyops.cn/)
 

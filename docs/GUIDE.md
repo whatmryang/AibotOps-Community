@@ -1,4 +1,4 @@
-# AibotOps Community 部署与使用手册（R50 / V1.4.0）
+# AibotOps Community 部署与使用手册（R53 / V1.5.0）
 
 [产品首页](../README.md) · [English](GUIDE.en.md) · [版本对比](../VERSIONS.md) · [在线体验站](https://ops.jyops.cn/)
 

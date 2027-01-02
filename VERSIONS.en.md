@@ -1,4 +1,4 @@
-# AibotOps Editions & Feature Matrix (R50 / V1.4.0)
+# AibotOps Editions & Feature Matrix (R53 / V1.5.0)
 
 [Back to Community](README.en.md) · [简体中文](VERSIONS.md) · [Setup Guide](docs/GUIDE.en.md) · [Live Demo](https://ops.jyops.cn/) · [Website](https://www.jyops.cn/en/products.html#aibotops)
 
@@ -9,7 +9,7 @@
 - **Enterprise**: Up to **500 assets** (CNY 4,980/year). Adds multi-tenant isolation, per-organization AI token quotas, authorized subnet discovery, custom branding, and priority expert support response.
 - **Custom**: Unlimited assets; scope, integrations, and support defined by contract.
 
-These 65 entries match `plans.json` in R50 (V1.4.0). A dash (`—`) means the feature is not included. This repository contains only Community Edition source code.
+These 68 entries match `plans.json` in R53 (V1.5.0). A dash (`—`) means the feature is not included. This repository contains only Community Edition source code.
 
 | Edition | Registered Assets | Software | Expert Support |
 | --- | --- | --- | --- |

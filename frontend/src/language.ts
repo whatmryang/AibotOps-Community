@@ -150,6 +150,12 @@ export function englishText(value:string){
     [/^(\d+) 个中间件实例$/,'$1 middleware'],
     [/^(\d+) 分$/,'$1 pts'],
     [/^当前存在生效中的封网冻结窗口（(.+)）：.*$/,'Active freeze window ($1): standard changes blocked; read-only prechecks or emergency ticket allowed.'],
+    [/^(\d+) 把高危密钥$/,'$1 risky keys'],
+    [/^(\d+) 把 SSH 公钥$/,'$1 SSH keys'],
+    [/^(\d+) 条敏感泄露$/,'$1 PII leaks'],
+    [/^(\d+) 个异常簇$/,'$1 error clusters'],
+    [/^达成率 ([\d.]+)%$/,'Attainment $1%'],
+    [/^(\d+) 份 SLA 契约$/,'$1 SLA contracts'],
   ]
   for(const [pattern,replace] of notes)if(pattern.test(k))return k.replace(pattern,replace)
   return value

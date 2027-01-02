@@ -23,6 +23,9 @@ export const commercial:Record<string,Module>={
   runbook_ops:{section:'runbook_ops',icon:'scripts',allowed:()=>featEnabled('team_jobs')},
   db_perf:{section:'db_perf',icon:'inspection',allowed:()=>featEnabled('inspection')},
   middleware_ops:{section:'middleware_ops',icon:'service',allowed:()=>featEnabled('service_checks')},
+  access_gov:{section:'access_gov',icon:'vuln',allowed:()=>featEnabled('vuln_fix')},
+  log_analytics:{section:'log_analytics',icon:'logwatch',allowed:()=>featEnabled('baseline')},
+  sla_accept:{section:'sla_accept',icon:'report',allowed:()=>featEnabled('reports')},
 }
 export function sectionEnabled(key:string){
  return !['community','demo'].includes(import.meta.env.MODE) && !!commercial[key]?.allowed()
