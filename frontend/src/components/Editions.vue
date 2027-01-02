@@ -88,8 +88,8 @@ async function confirm(){
 </div>
 </template>
 <style scoped>
-.editions{padding:20px;line-height:1.65;font-size:14px;color:var(--text)}
-.heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}.editions h1{font-size:21px}.editions h2{font-size:16px}
+.editions{padding:0;line-height:1.65;font-size:13.5px;color:var(--text)}
+.heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}.editions h1{font-size:18px;margin:0}.editions h2{font-size:15.5px;margin:0}
 .editions section,.info{background:#fff;border:1px solid var(--border,#dde5ef);padding:18px;border-radius:10px}.info{margin-top:16px}
 button{border:1px solid #d2ddeb;background:white;padding:7px 14px;border-radius:6px;color:#1a4d90;cursor:pointer}
 button.compare{border-color:#a5bde3;color:#184b99}button.primary{color:white;background:#175cce;border-color:#175cce}button:disabled{opacity:.55;cursor:default}
@@ -98,7 +98,7 @@ button.compare{border-color:#a5bde3;color:#184b99}button.primary{color:white;bac
 dialog ol{padding-left:22px;color:#3d5676}dialog li{margin:5px 0}
 dialog{margin:auto;max-width:min(480px,94vw);border:0;padding:22px;border-radius:12px}dialog::backdrop{background:#0a1e4277}footer{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
 
-.tiers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:20px}.tiers section{display:flex;flex-direction:column;padding:21px 17px;margin:0}
+.tiers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:16px}.tiers section{display:flex;flex-direction:column;padding:18px 16px;margin:0}
 .tiers h2{color:#334f71}.tiers .amount{font-weight:700;font-size:23px;margin:8px 0;color:#143359}.here .amount{color:#145ad5}.amount small{font-weight:400}
 .here{border-color:#79a8ed;box-shadow:0 3px 16px #155cd511}.tiers ul{list-style:none;padding:0;color:#4f6684;margin:14px 0 22px;flex:1}.tiers li{margin:9px 0;display:flex;gap:7px}.tiers li:before{content:"✓";color:#167767}
 .tiers a,.seal{display:block;color:#1554ac;border:1px solid #c1d5f3;border-radius:7px;text-align:center;padding:7px 6px;text-decoration:none}.tiers a:hover{background:#f4f8ff}.seal{color:#03684c;background:#e6f8f1;border-color:transparent}

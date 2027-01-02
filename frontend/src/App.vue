@@ -36,7 +36,7 @@
       </div>
     </aside>
     <main>
-      <div v-if="demo" class="demo-note"><span>社区版体验 R36 · 样例数据只读</span><button @click="goSettings('edition')">版本与授权 ↗</button></div>
+      <div v-if="demo" class="demo-note"><span>社区版体验 R37 · 样例数据只读</span><button @click="goSettings('edition')">版本与授权 ↗</button></div>
       <div class="topbar">
         <button class="icon-btn desktop-icon" :title="collapsed?'展开导航':'折叠导航'" @click="collapsed=!collapsed"><UiIcon :name="collapsed?'expand':'fold'" :size="18"/></button>
         <button class="icon-btn mobile-icon" aria-label="打开菜单" @click="drawer=true"><UiIcon name="menu" :size="20"/></button>
@@ -391,7 +391,7 @@ const navGroups = [
     { key: 'cluster', label: '高可用与灾备', icon: 'cluster' },
     { key: 'tickets', label: '客户与运营', icon: 'customer' },
     { key: 'report', label: '运维报表' },
-    { key: 'users', label: '账号与权限', perm: 'user_manage' },
+    { key: 'users', label: '用户管理', perm: 'user_manage' },
     { key: 'settings', label: '系统设置', perm: 'settings_manage', platformAdmin: true },
   ]},
 ]
@@ -490,12 +490,12 @@ function itemSearchText(n: any, groupTitle: string): string {
   if (n.key === 'cluster') parts.push('双机集群 异地灾备 存储目标与副本 cluster recovery dr backup')
   if (n.key === 'tickets') parts.push('客户工单 客户运营 授权订单 tickets billing orders')
   if (n.key === 'users') {
-    parts.push('用户与权限 角色权限对比 roles matrix')
+    parts.push('账号与权限 账户与权限 用户与权限 用户管理 角色权限对比 角色权限矩阵 roles matrix users iam')
     if (!demo && isPlatformAdmin() && !requiredTier('orgs')) parts.push('租户管理 租户与配额 orgs tenants')
   }
   if (n.key === 'vuln') parts.push('漏洞修复 vulnerability')
   if (n.key === 'settings') {
-    parts.push('通知人 收件人 联系方式 告警通知 值班联系 notifications duty contacts')
+    parts.push('通知人 收件人 联系方式 告警通知 值班联系 审批通知 数据保留 用量统计 webhook approval retention usage notifications duty contacts')
     if (demo || isPlatformAdmin()) parts.push('模型 路由 AI 服务 授权 版本 专业运维 专家运维 models license version expert support')
     if (!demo && isPlatformAdmin()) {
       if (!requiredTier('selfcheck')) parts.push('平台自检 selfcheck')
@@ -587,6 +587,9 @@ function navTo(n: any) {
       : /专业|专家|expert/i.test(q) ? 'expert'
       : /模型|路由|model/i.test(q) ? 'models'
       : /AI|服务|gateway/i.test(q) ? 'gateway'
+      : /审批|webhook|approval/i.test(q) ? 'approval'
+      : /保留|清理|retention/i.test(q) ? 'retention'
+      : /用量|token|usage/i.test(q) ? 'usage'
       : /值班|duty/i.test(q) ? 'duty'
       : 'notify'
     nextTick(() => window.dispatchEvent(new CustomEvent('aibotops-settings', { detail: section })))

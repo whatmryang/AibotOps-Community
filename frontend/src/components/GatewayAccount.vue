@@ -160,7 +160,7 @@ function cancel(){confirming.value=false;code.value=''}
 .gw h3,.gw h4,.gw p{margin:0}.gw h3{font-size:19px}.gw h4{font-size:16px}
 .gw p,.gw small{color:#546881}.gw small{font-size:13px}
 .head,.row,.balance{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.head{padding:12px 0 18px}.grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(280px,1fr);gap:16px}
+.head{padding:0 0 14px}.grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(280px,1fr);gap:16px}
 .panel{min-width:0;border:1px solid var(--edge);border-radius:12px;background:#fff;padding:22px}
 .state{display:inline-block;font-size:12px;padding:3px 10px;color:#526980;background:#f1f5fa;border-radius:20px}
 .state.on,.gw .success{color:#086749;background:#ebf8f0}

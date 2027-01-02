@@ -62,6 +62,13 @@ export function englishText(value:string){
     [/^站点 #(\d+)$/,'App #$1'],
     [/^共 (\d+) 人$/,'$1 users'],
     [/^共 (\d+) 条$/,'$1 records'],
+    [/^(\d+) 类角色 · (\d+) 项权限$/,'$1 roles · $2 permissions'],
+    [/^(\d+) 项权限$/,'$1 permissions'],
+    [/^(\d+) \/ (\d+) 项已授权$/,'$1 / $2 granted'],
+    [/^组织 #(\d+)$/,'Org #$1'],
+    [/^编辑租户 #(\d+)$/,'Edit tenant #$1'],
+    [/^新用户将加入当前组织 #(\d+)$/,'New user will join Org #$1'],
+    [/^(.+) · (变更角色|重置密码|删除|变更状态)已完成$/, '$1 · action completed'],
     [/^请求总量 (.+)$/,'$1 requests'],
     [/^(\d+) 台离线$/,'$1 offline'],
     [/^(\d+) 个不可用$/,'$1 unavailable'],
@@ -100,6 +107,7 @@ export function englishText(value:string){
     [/^社区版体验 R(\d+)$/,'Community demo R$1'],
     [/^社区版体验 R(\d+) · 只读样例$/,'Community demo R$1 · Read-only'],
     [/^JyRelay 心跳、指标采集与网页 SSH 分别判定。更新于 (.+)$/,'Heartbeat, metrics collection, and web SSH are tracked separately. Updated $1'],
+    [/^生产环境 · (.+) · 北京时间$/,'Production · $1 · Beijing time'],
     [/^(.+) · 按自然时间计算首响与解决时限，时间为北京时间。$/,'$1 · First-response and resolution SLAs use calendar time (Beijing time).']
   ]
   for(const [pattern,replace] of notes)if(pattern.test(k))return k.replace(pattern,replace)
