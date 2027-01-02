@@ -106,6 +106,7 @@ export function englishText(value:string){
     [/^依赖关系管理（(\d+)）$/,'Dependencies ($1)'],
     [/^社区版体验 R(\d+)$/,'Community demo R$1'],
     [/^社区版体验 R(\d+) · 只读样例$/,'Community demo R$1 · Read-only'],
+    [/^社区版体验 R(\d+) · 样例数据只读$/,'Community demo R$1 · Read-only samples'],
     [/^JyRelay 心跳、指标采集与网页 SSH 分别判定。更新于 (.+)$/,'Heartbeat, metrics collection, and web SSH are tracked separately. Updated $1'],
     [/^生产环境 · (.+) · 北京时间$/,'Production · $1 · Beijing time'],
     [/^(.+) · 按自然时间计算首响与解决时限，时间为北京时间。$/,'$1 · First-response and resolution SLAs use calendar time (Beijing time).']
