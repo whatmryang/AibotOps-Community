@@ -1,4 +1,4 @@
-"""Smoke test for AibotOps Community (R59 / V1.7.0).
+"""Smoke test for AibotOps Community (R62 / V1.8.0).
 Runs safely in an isolated temporary data directory on Windows, macOS, Linux, or Docker.
 """
 from concurrent.futures import ThreadPoolExecutor
@@ -51,6 +51,8 @@ def main():
         'batch_ops_engine', 'k8s_ops_engine', 'postmortem_ops_engine',
         'routers/sbom_ops', 'routers/finops_ops', 'routers/dr_drill_ops',
         'sbom_ops_engine', 'finops_ops_engine', 'dr_drill_ops_engine',
+        'routers/fim_ops', 'routers/alert_noise_ops', 'routers/jit_ops',
+        'fim_ops_engine', 'alert_noise_ops_engine', 'jit_ops_engine',
     )
     for mod in commercial_only:
         assert not (app_root / f'{mod}.py').exists() and not (app_root / f'{mod}.pyc').exists(), mod
@@ -112,8 +114,8 @@ def main():
             health = call('/api/health')
             assert health['status'] == 'ok'
             assert health['build']['channel'] == 'community'
-            assert health['build']['release'] == 'R59'
-            assert health['build']['product_version'] == '1.7.0'
+            assert health['build']['release'] == 'R62'
+            assert health['build']['product_version'] == '1.8.0'
 
             dist_idx = app_root.parent.parent / 'frontend' / 'dist' / 'index.html'
             if dist_idx.is_file():
@@ -266,7 +268,7 @@ def main():
             with SessionLocal() as db:
                 assert db.query(Host).count() == 30
 
-            print('OK community R59 smoke: boundary, auth, 4-role RBAC, notifications, approvals, 30-asset cap')
+            print('OK community R62 smoke: boundary, auth, 4-role RBAC, notifications, approvals, 30-asset cap')
         finally:
             server.should_exit = True
             t.join(5)

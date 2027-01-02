@@ -32,6 +32,9 @@ export const commercial:Record<string,Module>={
   sbom_ops:{section:'sbom_ops',icon:'vuln',allowed:()=>featEnabled('vuln_fix')},
   finops_ops:{section:'finops_ops',icon:'report',allowed:()=>featEnabled('reports')},
   dr_drill_ops:{section:'dr_drill_ops',icon:'backup',allowed:()=>featEnabled('inspection')},
+  fim_ops:{section:'fim_ops',icon:'files',allowed:()=>featEnabled('multi_waf')},
+  alert_noise_ops:{section:'alert_noise_ops',icon:'duty',allowed:()=>featEnabled('inspection')},
+  jit_ops:{section:'jit_ops',icon:'jobs',allowed:()=>featEnabled('team_jobs')},
 }
 export function sectionEnabled(key:string){
  return !['community','demo'].includes(import.meta.env.MODE) && !!commercial[key]?.allowed()

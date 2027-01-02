@@ -167,6 +167,16 @@ export function englishText(value:string){
     [/^待优化 (\d+) 台$/,'$1 optimizable'],
     [/^(\d+) 份容灾预案$/,'$1 DR plans'],
     [/^当前存在生效中的封网冻结窗口（(.+)）：已拦截实切容灾演练，仅允许桌面推演或只读预检。$/,'Active freeze window ($1): controlled switch blocked; tabletop or read-only probes allowed.'],
+    [/^(\d+) 条未处理告警$/,'$1 open alerts'],
+    [/^(\d+) 条防篡改策略$/,'$1 FIM policies'],
+    [/^(\d+) 条启用策略$/,'$1 enabled policies'],
+    [/^(\d+) 条待审提权$/,'$1 pending JIT'],
+    [/^(\d+) 个生效中令牌$/,'$1 active tokens'],
+    [/^策略 #(\d+) 暗链取证通报答复$/,'Policy #$1 Hijack Triage Reply'],
+    [/^#JIT-(\d+) 审计留痕凭证$/,'#JIT-$1 Audit Voucher'],
+    [/^更新哈希基线 · (.+)$/,'Update Hash Baseline · $1'],
+    [/^完整性比对与暗链扫描 · (.+)$/,'Integrity & Hijack Scan · $1'],
+    [/^事后合规复核 · #JIT-(\d+)$/,'Post-use Review · #JIT-$1'],
   ]
   for(const [pattern,replace] of notes)if(pattern.test(k))return k.replace(pattern,replace)
   return value

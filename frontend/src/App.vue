@@ -36,7 +36,7 @@
       </div>
     </aside>
     <main>
-      <div v-if="demo" class="demo-note"><span>社区版体验 R59 · 样例数据只读</span><button @click="goSettings('edition')">版本与授权 ↗</button></div>
+      <div v-if="demo" class="demo-note"><span>社区版体验 R62 · 样例数据只读</span><button @click="goSettings('edition')">版本与授权 ↗</button></div>
       <div class="topbar">
         <button class="icon-btn desktop-icon" :title="collapsed?'展开导航':'折叠导航'" @click="collapsed=!collapsed"><UiIcon :name="collapsed?'expand':'fold'" :size="18"/></button>
         <button class="icon-btn mobile-icon" aria-label="打开菜单" @click="drawer=true"><UiIcon name="menu" :size="20"/></button>
@@ -154,6 +154,9 @@ import PostmortemOpsPage from './pages/PostmortemOpsPage.vue'
 import SbomOpsPage from './pages/SbomOpsPage.vue'
 import FinopsOpsPage from './pages/FinopsOpsPage.vue'
 import DrDrillOpsPage from './pages/DrDrillOpsPage.vue'
+import WebIntegrityPage from './pages/WebIntegrityPage.vue'
+import AlertNoiseOpsPage from './pages/AlertNoiseOpsPage.vue'
+import JitPrivilegePage from './pages/JitPrivilegePage.vue'
 import DiscoveryPage from './pages/DiscoveryPage.vue'
 import ScriptsPage from './pages/ScriptsPage.vue'
 import CommercialPage from './pages/CommercialPage.vue'
@@ -306,6 +309,7 @@ const WORKSPACES: Record<string, SubTabDef[]> = {
   files: [
     { key: 'files', label: '文件资源管理', comp: FilesPage, allowed: () => true },
     { key: 'site_ops', label: '站点与反代编排', comp: SiteOpsPage, wrap: true, allowed: () => !demo && sectionEnabled('site_ops') },
+    { key: 'fim_ops', label: '网页防篡改与暗链取证', comp: WebIntegrityPage, wrap: true, allowed: () => !demo && sectionEnabled('fim_ops') },
   ],
   backup: [
     { key: 'backup', label: '主机文件快照', comp: BackupPage, allowed: () => true },
@@ -316,6 +320,7 @@ const WORKSPACES: Record<string, SubTabDef[]> = {
   duty: [
     { key: 'duty', label: '值班排班', comp: DutyPage, allowed: () => true },
     { key: 'incident_ops', label: '事件闭环与交接', comp: IncidentOpsPage, wrap: true, allowed: () => !demo && sectionEnabled('incident_ops') },
+    { key: 'alert_noise_ops', label: '告警降噪与升级路由', comp: AlertNoiseOpsPage, wrap: true, allowed: () => !demo && sectionEnabled('alert_noise_ops') },
   ],
   service: [
     { key: 'service', label: '服务拨测', comp: ServicePage, allowed: () => !demo && !requiredTier('service') },
@@ -340,6 +345,7 @@ const WORKSPACES: Record<string, SubTabDef[]> = {
   jobs: [
     { key: 'jobs', label: '任务审批队列', comp: JobsPage, allowed: () => !demo && !requiredTier('jobs') },
     { key: 'change_ops', label: '变更单与封网窗口', comp: ChangeWindowPage, wrap: true, allowed: () => !demo && sectionEnabled('change_ops') },
+    { key: 'jit_ops', label: 'JIT 临时提权与审计', comp: JitPrivilegePage, wrap: true, allowed: () => !demo && sectionEnabled('jit_ops') },
   ],
   logwatch: [
     { key: 'logwatch', label: '实时关键词盯防', comp: LogWatchPage, allowed: () => true },
@@ -391,6 +397,9 @@ const SUB_ROUTE_MAP: Record<string, { parent: string; sub?: string; settings?: s
   sbom_ops: { parent: 'vuln', sub: 'sbom_ops' },
   finops_ops: { parent: 'report', sub: 'finops_ops' },
   dr_drill_ops: { parent: 'backup', sub: 'dr_drill_ops' },
+  fim_ops: { parent: 'files', sub: 'fim_ops' },
+  alert_noise_ops: { parent: 'duty', sub: 'alert_noise_ops' },
+  jit_ops: { parent: 'jobs', sub: 'jit_ops' },
   incident_ops: { parent: 'duty', sub: 'incident_ops' },
   cert_slo: { parent: 'service', sub: 'cert_slo' },
   change_ops: { parent: 'jobs', sub: 'change_ops' },
@@ -593,14 +602,14 @@ function itemSearchText(n: any, groupTitle: string): string {
   const subs = (WORKSPACES[n.key] || []).filter(t => t.allowed())
   for (const s of subs) parts.push(s.label, englishText(s.label), s.key)
   if (n.key === 'hosts') parts.push('主机管理 容量 预测 维保 临期 闲置 降本 容器 docker compose systemd 镜像 k8s k3s kubernetes pod deployment node 集群 云原生 hosts assets capacity lifecycle warranty container')
-  if (n.key === 'files') parts.push('文件管理 建站 站点 反代 宝塔 1panel nginx openresty vhost acme site proxy')
+  if (n.key === 'files') parts.push('文件管理 建站 站点 反代 宝塔 1panel nginx openresty vhost acme site proxy 网页防篡改 暗链 劫持 取证 fim integrity hijack')
   if (n.key === 'backup') parts.push('主机文件快照 数据库备份 热备 rpo rto 沙箱演练 容灾 切换 韧性演练 网络设备配置 漂移检测 config backup db mysql pg redis dameng drill dr failover network switch router vrp comware ios')
-  if (n.key === 'duty') parts.push('值班排班 事件闭环 交接 值班交接 影响面 告警归并 incident handoff blast radius duty')
+  if (n.key === 'duty') parts.push('值班排班 事件闭环 交接 值班交接 影响面 告警归并 告警降噪 风暴抑制 级联抑制 防抖 升级路由 incident handoff blast radius duty noise storm')
   if (n.key === 'service') parts.push('服务拨测 证书 到期 ssl tls slo 错误预算 可用性预算 中间件 消息队列 rabbitmq kafka tomcat jvm elasticsearch redis 业务打点 业务拓扑 依赖发现 service cert budget middleware mq biz topology impact')
   if (n.key === 'scripts') parts.push('脚本库 单步脚本 sop 运维剧本 编排 预检 runbook playbook')
   if (n.key === 'cron') parts.push('定时任务 批处理 死人开关 心跳 sla crontab 错峰 洪峰 收编 batch heartbeat jitter')
   if (n.key === 'kb') parts.push('知识库 经验卡 故障复盘 coe capa 5-whys 整改 闭环 postmortem')
-  if (n.key === 'jobs') parts.push('任务与审批 任务审批队列 变更单 封网 冻结 变更窗口 change freeze window approval')
+  if (n.key === 'jobs') parts.push('任务与审批 任务审批队列 变更单 封网 冻结 变更窗口 零常驻 特权 jit 临时提权 吊销 change freeze window approval privilege')
   if (n.key === 'inspection') parts.push('一键巡检 异常排查 数据库深度诊断 慢查询 指纹 脱敏 行锁 阻塞 智能处置 自动处置策略 inspection anomaly db perf slow sql lock autonomy')
   if (n.key === 'cluster') parts.push('双机集群 异地灾备 存储目标与副本 cluster recovery dr backup')
   if (n.key === 'tickets') parts.push('客户工单 客户运营 授权订单 tickets billing orders')
@@ -676,7 +685,8 @@ function navTo(n: any) {
     else if (/升级|agent|rollout/i.test(q)) openByKey('relay_agent')
     else if (/中转|跨网|relay/i.test(q)) openByKey('relay')
   } else if (n.key === 'files') {
-    if (/建站|站点|反代|宝塔|1panel|nginx|openresty|vhost|acme|site|proxy/i.test(q)) openByKey('site_ops')
+    if (/防篡改|暗链|劫持|挂马|fim|integrity|hijack/i.test(q)) openByKey('fim_ops')
+    else if (/建站|站点|反代|宝塔|1panel|nginx|openresty|vhost|acme|site|proxy/i.test(q)) openByKey('site_ops')
     else openByKey('files')
   } else if (n.key === 'backup') {
     if (/容灾|切换|韧性|dr.?drill|failover/i.test(q)) openByKey('dr_drill_ops')
@@ -696,7 +706,8 @@ function navTo(n: any) {
     else if (/sla|履约|验收|契约|签字|accept/i.test(q)) openByKey('sla_accept')
     else openByKey('report')
   } else if (n.key === 'duty') {
-    if (/事件|闭环|交接|归并|影响|incident|handoff|blast/i.test(q)) openByKey('incident_ops')
+    if (/降噪|风暴|抑制|防抖|升级路由|noise|storm|cascade|damp/i.test(q)) openByKey('alert_noise_ops')
+    else if (/事件|闭环|交接|归并|影响|incident|handoff|blast/i.test(q)) openByKey('incident_ops')
     else openByKey('duty')
   } else if (n.key === 'service') {
     if (/依赖|dependency/i.test(q)) openByKey('topology_discover')
@@ -715,7 +726,8 @@ function navTo(n: any) {
     if (/复盘|coe|capa|5-whys|整改|postmortem/i.test(q)) openByKey('postmortem_ops')
     else openByKey('kb')
   } else if (n.key === 'jobs') {
-    if (/变更单|封网|冻结|变更窗口|change|freeze/i.test(q)) openByKey('change_ops')
+    if (/jit|临时提权|零常驻|特权|吊销|privilege/i.test(q)) openByKey('jit_ops')
+    else if (/变更单|封网|冻结|变更窗口|change|freeze/i.test(q)) openByKey('change_ops')
     else openByKey('jobs')
   } else if (n.key === 'inspection') {
     if (/策略|policy/i.test(q)) openByKey('autonomy_policy')
