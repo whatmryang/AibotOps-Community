@@ -1,4 +1,4 @@
-"""Smoke test for AibotOps Community (R53 / V1.5.0).
+"""Smoke test for AibotOps Community (R56 / V1.6.0).
 Runs safely in an isolated temporary data directory on Windows, macOS, Linux, or Docker.
 """
 from concurrent.futures import ThreadPoolExecutor
@@ -43,6 +43,12 @@ def main():
         'change_ops_engine', 'capacity_ops_engine', 'site_ops_engine',
         'routers/db_backup', 'routers/container_ops', 'routers/compliance_ops',
         'db_backup_engine', 'container_ops_engine', 'compliance_ops_engine',
+        'routers/runbook_ops', 'routers/db_perf', 'routers/middleware_ops',
+        'runbook_ops_engine', 'db_perf_engine', 'middleware_ops_engine',
+        'routers/access_gov', 'routers/log_analytics', 'routers/sla_accept',
+        'access_gov_engine', 'log_analytics_engine', 'sla_accept_engine',
+        'routers/batch_ops', 'routers/k8s_ops', 'routers/postmortem_ops',
+        'batch_ops_engine', 'k8s_ops_engine', 'postmortem_ops_engine',
     )
     for mod in commercial_only:
         assert not (app_root / f'{mod}.py').exists() and not (app_root / f'{mod}.pyc').exists(), mod
@@ -104,8 +110,8 @@ def main():
             health = call('/api/health')
             assert health['status'] == 'ok'
             assert health['build']['channel'] == 'community'
-            assert health['build']['release'] == 'R53'
-            assert health['build']['product_version'] == '1.5.0'
+            assert health['build']['release'] == 'R56'
+            assert health['build']['product_version'] == '1.6.0'
 
             dist_idx = app_root.parent.parent / 'frontend' / 'dist' / 'index.html'
             if dist_idx.is_file():
@@ -258,7 +264,7 @@ def main():
             with SessionLocal() as db:
                 assert db.query(Host).count() == 30
 
-            print('OK community R53 smoke: boundary, auth, 4-role RBAC, notifications, approvals, 30-asset cap')
+            print('OK community R56 smoke: boundary, auth, 4-role RBAC, notifications, approvals, 30-asset cap')
         finally:
             server.should_exit = True
             t.join(5)

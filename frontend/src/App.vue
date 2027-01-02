@@ -36,7 +36,7 @@
       </div>
     </aside>
     <main>
-      <div v-if="demo" class="demo-note"><span>社区版体验 R53 · 样例数据只读</span><button @click="goSettings('edition')">版本与授权 ↗</button></div>
+      <div v-if="demo" class="demo-note"><span>社区版体验 R56 · 样例数据只读</span><button @click="goSettings('edition')">版本与授权 ↗</button></div>
       <div class="topbar">
         <button class="icon-btn desktop-icon" :title="collapsed?'展开导航':'折叠导航'" @click="collapsed=!collapsed"><UiIcon :name="collapsed?'expand':'fold'" :size="18"/></button>
         <button class="icon-btn mobile-icon" aria-label="打开菜单" @click="drawer=true"><UiIcon name="menu" :size="20"/></button>
@@ -148,6 +148,9 @@ import MiddlewareOpsPage from './pages/MiddlewareOpsPage.vue'
 import AccessGovernancePage from './pages/AccessGovernancePage.vue'
 import LogAnalyticsPage from './pages/LogAnalyticsPage.vue'
 import SlaAcceptPage from './pages/SlaAcceptPage.vue'
+import BatchJobOpsPage from './pages/BatchJobOpsPage.vue'
+import K8sOpsPage from './pages/K8sOpsPage.vue'
+import PostmortemOpsPage from './pages/PostmortemOpsPage.vue'
 import DiscoveryPage from './pages/DiscoveryPage.vue'
 import ScriptsPage from './pages/ScriptsPage.vue'
 import CommercialPage from './pages/CommercialPage.vue'
@@ -277,6 +280,8 @@ const subTabState = reactive<Record<string, string>>({
   service: 'service',
   jobs: 'jobs',
   scripts: 'scripts',
+  cron: 'cron',
+  kb: 'kb',
   logwatch: 'logwatch',
   report: 'report',
   inspection: 'inspection',
@@ -290,6 +295,7 @@ const WORKSPACES: Record<string, SubTabDef[]> = {
     { key: 'hosts', label: '资产台账', comp: HostsPage, allowed: () => true },
     { key: 'capacity_ops', label: '容量与维保台账', comp: CapacityLifecyclePage, wrap: true, allowed: () => !demo && sectionEnabled('capacity_ops') },
     { key: 'container_ops', label: '容器与服务编排', comp: ContainerOpsPage, wrap: true, allowed: () => !demo && sectionEnabled('container_ops') },
+    { key: 'k8s_ops', label: 'K8s 与云原生巡检', comp: K8sOpsPage, wrap: true, allowed: () => !demo && sectionEnabled('k8s_ops') },
     { key: 'discovery', label: '网段发现', comp: DiscoveryPage, allowed: () => !demo && !requiredTier('discovery') },
     { key: 'relay', label: '跨网中转', comp: RelayOps, wrap: true, allowed: () => !demo && sectionEnabled('relay') },
     { key: 'relay_agent', label: 'Agent 升级', comp: AdvancedOps, wrap: true, props: { section: 'relay', flat: true }, allowed: () => !demo && sectionEnabled('relay') && can('asset_manage') && can('exec_submit') },
@@ -318,6 +324,14 @@ const WORKSPACES: Record<string, SubTabDef[]> = {
   scripts: [
     { key: 'scripts', label: '单步脚本库', comp: ScriptsPage, allowed: () => true },
     { key: 'runbook_ops', label: 'SOP 运维剧本', comp: RunbookOpsPage, wrap: true, allowed: () => !demo && sectionEnabled('runbook_ops') },
+  ],
+  cron: [
+    { key: 'cron', label: '平台定时任务', comp: CronPage, allowed: () => true },
+    { key: 'batch_ops', label: '批处理与错峰治理', comp: BatchJobOpsPage, wrap: true, allowed: () => !demo && sectionEnabled('batch_ops') },
+  ],
+  kb: [
+    { key: 'kb', label: '运维经验卡片', comp: KbPage, allowed: () => true },
+    { key: 'postmortem_ops', label: '故障复盘与整改跟踪', comp: PostmortemOpsPage, wrap: true, allowed: () => !demo && sectionEnabled('postmortem_ops') },
   ],
   jobs: [
     { key: 'jobs', label: '任务审批队列', comp: JobsPage, allowed: () => !demo && !requiredTier('jobs') },
@@ -365,6 +379,9 @@ const SUB_ROUTE_MAP: Record<string, { parent: string; sub?: string; settings?: s
   access_gov: { parent: 'vuln', sub: 'access_gov' },
   log_analytics: { parent: 'logwatch', sub: 'log_analytics' },
   sla_accept: { parent: 'report', sub: 'sla_accept' },
+  batch_ops: { parent: 'cron', sub: 'batch_ops' },
+  k8s_ops: { parent: 'hosts', sub: 'k8s_ops' },
+  postmortem_ops: { parent: 'kb', sub: 'postmortem_ops' },
   incident_ops: { parent: 'duty', sub: 'incident_ops' },
   cert_slo: { parent: 'service', sub: 'cert_slo' },
   change_ops: { parent: 'jobs', sub: 'change_ops' },
@@ -566,12 +583,14 @@ function itemSearchText(n: any, groupTitle: string): string {
   const parts = [n.label, englishText(n.label), n.key, groupTitle, englishText(groupTitle)]
   const subs = (WORKSPACES[n.key] || []).filter(t => t.allowed())
   for (const s of subs) parts.push(s.label, englishText(s.label), s.key)
-  if (n.key === 'hosts') parts.push('主机管理 容量 预测 维保 临期 闲置 降本 容器 docker compose systemd 镜像 hosts assets capacity lifecycle warranty container')
+  if (n.key === 'hosts') parts.push('主机管理 容量 预测 维保 临期 闲置 降本 容器 docker compose systemd 镜像 k8s k3s kubernetes pod deployment node 集群 云原生 hosts assets capacity lifecycle warranty container')
   if (n.key === 'files') parts.push('文件管理 建站 站点 反代 宝塔 1panel nginx openresty vhost acme site proxy')
   if (n.key === 'backup') parts.push('主机文件快照 数据库备份 热备 rpo rto 沙箱演练 网络设备配置 漂移检测 config backup db mysql pg redis dameng drill network switch router vrp comware ios')
   if (n.key === 'duty') parts.push('值班排班 事件闭环 交接 值班交接 影响面 告警归并 incident handoff blast radius duty')
   if (n.key === 'service') parts.push('服务拨测 证书 到期 ssl tls slo 错误预算 可用性预算 中间件 消息队列 rabbitmq kafka tomcat jvm elasticsearch redis 业务打点 业务拓扑 依赖发现 service cert budget middleware mq biz topology impact')
   if (n.key === 'scripts') parts.push('脚本库 单步脚本 sop 运维剧本 编排 预检 runbook playbook')
+  if (n.key === 'cron') parts.push('定时任务 批处理 死人开关 心跳 sla crontab 错峰 洪峰 收编 batch heartbeat jitter')
+  if (n.key === 'kb') parts.push('知识库 经验卡 故障复盘 coe capa 5-whys 整改 闭环 postmortem')
   if (n.key === 'jobs') parts.push('任务与审批 任务审批队列 变更单 封网 冻结 变更窗口 change freeze window approval')
   if (n.key === 'inspection') parts.push('一键巡检 异常排查 数据库深度诊断 慢查询 指纹 脱敏 行锁 阻塞 智能处置 自动处置策略 inspection anomaly db perf slow sql lock autonomy')
   if (n.key === 'cluster') parts.push('双机集群 异地灾备 存储目标与副本 cluster recovery dr backup')
@@ -641,7 +660,8 @@ function navTo(n: any) {
   if (!searchTerm) return
   const q = searchTerm.toLowerCase()
   if (n.key === 'hosts') {
-    if (/容器|docker|compose|systemd|镜像|container/i.test(q)) openByKey('container_ops')
+    if (/k8s|k3s|kubernetes|pod|deployment|集群|云原生/i.test(q)) openByKey('k8s_ops')
+    else if (/容器|docker|compose|systemd|镜像|container/i.test(q)) openByKey('container_ops')
     else if (/容量|预测|维保|临期|闲置|降本|capacity|lifecycle|warranty/i.test(q)) openByKey('capacity_ops')
     else if (/发现|discovery/i.test(q)) openByKey('discovery')
     else if (/升级|agent|rollout/i.test(q)) openByKey('relay_agent')
@@ -676,6 +696,12 @@ function navTo(n: any) {
   } else if (n.key === 'scripts') {
     if (/sop|剧本|编排|runbook|playbook/i.test(q)) openByKey('runbook_ops')
     else openByKey('scripts')
+  } else if (n.key === 'cron') {
+    if (/批处理|死人开关|心跳|错峰|洪峰|crontab|batch|heartbeat|jitter/i.test(q)) openByKey('batch_ops')
+    else openByKey('cron')
+  } else if (n.key === 'kb') {
+    if (/复盘|coe|capa|5-whys|整改|postmortem/i.test(q)) openByKey('postmortem_ops')
+    else openByKey('kb')
   } else if (n.key === 'jobs') {
     if (/变更单|封网|冻结|变更窗口|change|freeze/i.test(q)) openByKey('change_ops')
     else openByKey('jobs')

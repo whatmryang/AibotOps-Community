@@ -156,6 +156,10 @@ export function englishText(value:string){
     [/^(\d+) 个异常簇$/,'$1 error clusters'],
     [/^达成率 ([\d.]+)%$/,'Attainment $1%'],
     [/^(\d+) 份 SLA 契约$/,'$1 SLA contracts'],
+    [/^(\d+) 个批处理心跳$/,'$1 batch monitors'],
+    [/^(\d+) 个集群$/,'$1 clusters'],
+    [/^(\d+) 份 COE 复盘$/,'$1 COE reports'],
+    [/^当前存在生效中的封网冻结窗口（(.+)）：已拦截常规扩缩与重启变更，仅允许只读诊断。$/,'Active freeze window ($1): standard scale/restart actions blocked; read-only diagnostics allowed.'],
   ]
   for(const [pattern,replace] of notes)if(pattern.test(k))return k.replace(pattern,replace)
   return value
