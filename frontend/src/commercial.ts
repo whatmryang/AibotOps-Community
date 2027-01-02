@@ -17,6 +17,9 @@ export const commercial:Record<string,Module>={
   change_ops:{section:'change_ops',icon:'jobs',allowed:()=>featEnabled('team_jobs')},
   capacity_ops:{section:'capacity_ops',icon:'hosts',allowed:()=>featEnabled('batch_assets')},
   site_ops:{section:'site_ops',icon:'files',allowed:()=>featEnabled('multi_waf')},
+  db_backup:{section:'db_backup',icon:'backup',allowed:()=>featEnabled('inspection')},
+  container_ops:{section:'container_ops',icon:'hosts',allowed:()=>featEnabled('batch_assets')},
+  compliance_ops:{section:'compliance_ops',icon:'vuln',allowed:()=>featEnabled('vuln_fix')},
 }
 export function sectionEnabled(key:string){
  return !['community','demo'].includes(import.meta.env.MODE) && !!commercial[key]?.allowed()

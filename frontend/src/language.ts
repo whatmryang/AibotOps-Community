@@ -132,7 +132,16 @@ export function englishText(value:string){
     [/^社区版体验 R(\d+) · 样例数据只读$/,'Community demo R$1 · Read-only samples'],
     [/^JyRelay 心跳、指标采集与网页 SSH 分别判定。更新于 (.+)$/,'Heartbeat, metrics collection, and web SSH are tracked separately. Updated $1'],
     [/^生产环境 · (.+) · 北京时间$/,'Production · $1 · Beijing time'],
-    [/^(.+) · 按自然时间计算首响与解决时限，时间为北京时间。$/,'$1 · First-response and resolution SLAs use calendar time (Beijing time).']
+    [/^(.+) · 按自然时间计算首响与解决时限，时间为北京时间。$/,'$1 · First-response and resolution SLAs use calendar time (Beijing time).'],
+    [/^(\d+) 条策略$/,'$1 policies'],
+    [/^(\d+) 项 RPO 超期$/,'$1 RPO overdue'],
+    [/^(\d+) 个工作负载$/,'$1 workloads'],
+    [/^(\d+) 个异常实例$/,'$1 abnormal workloads'],
+    [/^(?:共|Total) (\d+) 个实例$/,'$1 workloads total'],
+    [/^(?:共|Total) (\d+) 项控制基线$/,'$1 baseline controls'],
+    [/^等保 2\.0 三级 · 合规分 (\d+)%$/,'MLPS 2.0 L3 · Score $1%'],
+    [/^CIS 基础加固 L1 · 合规分 (\d+)%$/,'CIS L1 · Score $1%'],
+    [/^密评与传输密码专项 · 合规分 (\d+)%$/,'Crypto/TLS · Score $1%'],
   ]
   for(const [pattern,replace] of notes)if(pattern.test(k))return k.replace(pattern,replace)
   return value

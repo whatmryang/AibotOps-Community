@@ -1,4 +1,4 @@
-# AibotOps Editions & Feature Matrix (R44 / V1.2.0)
+# AibotOps Editions & Feature Matrix (R47 / V1.3.0)
 
 [Back to Community](README.en.md) · [简体中文](VERSIONS.md) · [Setup Guide](docs/GUIDE.en.md) · [Live Demo](https://ops.jyops.cn/) · [Website](https://www.jyops.cn/en/products.html#aibotops)
 
@@ -9,7 +9,7 @@
 - **Enterprise**: Up to **500 assets** (CNY 4,980/year). Adds multi-tenant isolation, per-organization AI token quotas, authorized subnet discovery, custom branding, and priority expert support response.
 - **Custom**: Unlimited assets; scope, integrations, and support defined by contract.
 
-These 59 entries match `plans.json` in R44 (V1.2.0). A dash (`—`) means the feature is not included. This repository contains only Community Edition source code.
+These 62 entries match `plans.json` in R47 (V1.3.0). A dash (`—`) means the feature is not included. This repository contains only Community Edition source code.
 
 | Edition | Registered Assets | Software | Expert Support |
 | --- | --- | --- | --- |
@@ -38,6 +38,7 @@ Each separately registered server, database instance, or network device counts a
 | **Bulk import/export** | — | CSV | CSV |
 | **Asset discovery** | — | — | Authorized subnet scan |
 | **Asset capacity forecasting & warranty ledger** | — | Capacity trends, idle detection & warranty expiry alerts | Capacity trends, idle detection & warranty expiry alerts |
+| **Docker container & systemd orchestration** | — | OOM/CrashLoop detection, exposed port audit & safe image pruning | OOM/CrashLoop detection, exposed port audit & safe image pruning |
 
 ## Security Center & WAF
 
@@ -54,6 +55,7 @@ Each separately registered server, database instance, or network device counts a
 | **WAF events** | Rule, source, action, count | Query & statistics | Query & statistics |
 | **Vulnerability checks & advice** | — | Scans & reviewed advice | Scans & reviewed advice |
 | **Multi-host site & proxy orchestration (Baota/1Panel adoption)** | — | Nginx/OpenResty orchestration, read-only Baota/1Panel discovery & ACME renewal | Nginx/OpenResty orchestration, read-only Baota/1Panel discovery & ACME renewal |
+| **MLPS 2.0 / CIS compliance baselines & audit replies** | — | 16-control evaluation, compensating waivers & submission-ready reply export | 16-control evaluation, compensating waivers & submission-ready reply export |
 
 ## Monitoring & Alerts
 
@@ -91,6 +93,7 @@ Each separately registered server, database instance, or network device counts a
 | **Operations reports** | — | PDF | PDF |
 | **Network device config snapshots & drift detection** | — | Switch/router config collection, credential redaction & baseline diffing | Switch/router config collection, credential redaction & baseline diffing |
 | **Controlled change orders & freeze-window governance** | — | Freeze calendar enforcement, risk-rated change orders & rollback plans | Freeze calendar enforcement, risk-rated change orders & rollback plans |
+| **Database backup validation & sandbox restore drills** | — | 5-engine backups, RPO alerts, size-drop anomaly detection & sandbox drills | 5-engine backups, RPO alerts, size-drop anomaly detection & sandbox drills |
 
 ## Audit, Collaboration & Delivery
 

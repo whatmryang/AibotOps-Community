@@ -36,7 +36,7 @@
       </div>
     </aside>
     <main>
-      <div v-if="demo" class="demo-note"><span>社区版体验 R44 · 样例数据只读</span><button @click="goSettings('edition')">版本与授权 ↗</button></div>
+      <div v-if="demo" class="demo-note"><span>社区版体验 R47 · 样例数据只读</span><button @click="goSettings('edition')">版本与授权 ↗</button></div>
       <div class="topbar">
         <button class="icon-btn desktop-icon" :title="collapsed?'展开导航':'折叠导航'" @click="collapsed=!collapsed"><UiIcon :name="collapsed?'expand':'fold'" :size="18"/></button>
         <button class="icon-btn mobile-icon" aria-label="打开菜单" @click="drawer=true"><UiIcon name="menu" :size="20"/></button>
@@ -138,6 +138,9 @@ import CertSloPage from './pages/CertSloPage.vue'
 import ChangeWindowPage from './pages/ChangeWindowPage.vue'
 import CapacityLifecyclePage from './pages/CapacityLifecyclePage.vue'
 import SiteOpsPage from './pages/SiteOpsPage.vue'
+import DbBackupPage from './pages/DbBackupPage.vue'
+import ContainerOpsPage from './pages/ContainerOpsPage.vue'
+import ComplianceOpsPage from './pages/ComplianceOpsPage.vue'
 import DiscoveryPage from './pages/DiscoveryPage.vue'
 import ScriptsPage from './pages/ScriptsPage.vue'
 import CommercialPage from './pages/CommercialPage.vue'
@@ -259,6 +262,7 @@ const subTabState = reactive<Record<string, string>>({
   files: 'files',
   backup: 'backup',
   duty: 'duty',
+  vuln: 'vuln',
   service: 'service',
   jobs: 'jobs',
   inspection: 'inspection',
@@ -271,6 +275,7 @@ const WORKSPACES: Record<string, SubTabDef[]> = {
   hosts: [
     { key: 'hosts', label: '资产台账', comp: HostsPage, allowed: () => true },
     { key: 'capacity_ops', label: '容量与维保台账', comp: CapacityLifecyclePage, wrap: true, allowed: () => !demo && sectionEnabled('capacity_ops') },
+    { key: 'container_ops', label: '容器与服务编排', comp: ContainerOpsPage, wrap: true, allowed: () => !demo && sectionEnabled('container_ops') },
     { key: 'discovery', label: '网段发现', comp: DiscoveryPage, allowed: () => !demo && !requiredTier('discovery') },
     { key: 'relay', label: '跨网中转', comp: RelayOps, wrap: true, allowed: () => !demo && sectionEnabled('relay') },
     { key: 'relay_agent', label: 'Agent 升级', comp: AdvancedOps, wrap: true, props: { section: 'relay', flat: true }, allowed: () => !demo && sectionEnabled('relay') && can('asset_manage') && can('exec_submit') },
@@ -281,6 +286,7 @@ const WORKSPACES: Record<string, SubTabDef[]> = {
   ],
   backup: [
     { key: 'backup', label: '主机文件快照', comp: BackupPage, allowed: () => true },
+    { key: 'db_backup', label: '数据库备份与演练', comp: DbBackupPage, wrap: true, allowed: () => !demo && sectionEnabled('db_backup') },
     { key: 'net_config', label: '网络设备配置', comp: NetConfigPage, wrap: true, allowed: () => !demo && sectionEnabled('net_config') },
   ],
   duty: [
@@ -297,6 +303,10 @@ const WORKSPACES: Record<string, SubTabDef[]> = {
   jobs: [
     { key: 'jobs', label: '任务审批队列', comp: JobsPage, allowed: () => !demo && !requiredTier('jobs') },
     { key: 'change_ops', label: '变更单与封网窗口', comp: ChangeWindowPage, wrap: true, allowed: () => !demo && sectionEnabled('change_ops') },
+  ],
+  vuln: [
+    { key: 'vuln', label: '漏洞扫描与修复', comp: VulnPage, allowed: () => !demo && !requiredTier('vuln') },
+    { key: 'compliance_ops', label: '等保与基线合规', comp: ComplianceOpsPage, wrap: true, allowed: () => !demo && sectionEnabled('compliance_ops') },
   ],
   inspection: [
     { key: 'inspection', label: '全量巡检', comp: InspectionPage, allowed: () => !demo && !requiredTier('inspection') },
@@ -315,8 +325,11 @@ const WORKSPACES: Record<string, SubTabDef[]> = {
 const SUB_ROUTE_MAP: Record<string, { parent: string; sub?: string; settings?: string; clusterTab?: number; usersTab?: string }> = {
   discovery: { parent: 'hosts', sub: 'discovery' },
   capacity_ops: { parent: 'hosts', sub: 'capacity_ops' },
+  container_ops: { parent: 'hosts', sub: 'container_ops' },
   site_ops: { parent: 'files', sub: 'site_ops' },
+  db_backup: { parent: 'backup', sub: 'db_backup' },
   net_config: { parent: 'backup', sub: 'net_config' },
+  compliance_ops: { parent: 'vuln', sub: 'compliance_ops' },
   incident_ops: { parent: 'duty', sub: 'incident_ops' },
   cert_slo: { parent: 'service', sub: 'cert_slo' },
   change_ops: { parent: 'jobs', sub: 'change_ops' },
@@ -518,9 +531,9 @@ function itemSearchText(n: any, groupTitle: string): string {
   const parts = [n.label, englishText(n.label), n.key, groupTitle, englishText(groupTitle)]
   const subs = (WORKSPACES[n.key] || []).filter(t => t.allowed())
   for (const s of subs) parts.push(s.label, englishText(s.label), s.key)
-  if (n.key === 'hosts') parts.push('主机管理 容量 预测 维保 临期 闲置 降本 hosts assets capacity lifecycle warranty')
+  if (n.key === 'hosts') parts.push('主机管理 容量 预测 维保 临期 闲置 降本 容器 docker compose systemd 镜像 hosts assets capacity lifecycle warranty container')
   if (n.key === 'files') parts.push('文件管理 建站 站点 反代 宝塔 1panel nginx openresty vhost acme site proxy')
-  if (n.key === 'backup') parts.push('主机文件快照 网络设备配置 漂移检测 config backup network switch router vrp comware ios')
+  if (n.key === 'backup') parts.push('主机文件快照 数据库备份 热备 rpo rto 沙箱演练 网络设备配置 漂移检测 config backup db mysql pg redis dameng drill network switch router vrp comware ios')
   if (n.key === 'duty') parts.push('值班排班 事件闭环 交接 值班交接 影响面 告警归并 incident handoff blast radius duty')
   if (n.key === 'service') parts.push('服务拨测 证书 到期 ssl tls slo 错误预算 可用性预算 业务打点 业务拓扑 依赖发现 service cert budget biz topology impact')
   if (n.key === 'jobs') parts.push('任务与审批 任务审批队列 变更单 封网 冻结 变更窗口 change freeze window approval')
@@ -531,7 +544,7 @@ function itemSearchText(n: any, groupTitle: string): string {
     parts.push('账号与权限 账户与权限 用户与权限 用户管理 角色权限对比 角色权限矩阵 roles matrix users iam')
     if (!demo && isPlatformAdmin() && !requiredTier('orgs')) parts.push('租户管理 租户与配额 orgs tenants')
   }
-  if (n.key === 'vuln') parts.push('漏洞修复 vulnerability')
+  if (n.key === 'vuln') parts.push('漏洞修复 等保 基线 合规 密评 豁免 测评答复 vulnerability compliance mlps cis tls')
   if (n.key === 'settings') {
     parts.push('通知人 收件人 联系方式 告警通知 值班联系 审批通知 数据保留 用量统计 webhook approval retention usage notifications duty contacts')
     if (demo || isPlatformAdmin()) parts.push('模型 路由 AI 服务 授权 版本 专业运维 专家运维 models license version expert support')
@@ -590,7 +603,8 @@ function navTo(n: any) {
   if (!searchTerm) return
   const q = searchTerm.toLowerCase()
   if (n.key === 'hosts') {
-    if (/容量|预测|维保|临期|闲置|降本|capacity|lifecycle|warranty/i.test(q)) openByKey('capacity_ops')
+    if (/容器|docker|compose|systemd|镜像|container/i.test(q)) openByKey('container_ops')
+    else if (/容量|预测|维保|临期|闲置|降本|capacity|lifecycle|warranty/i.test(q)) openByKey('capacity_ops')
     else if (/发现|discovery/i.test(q)) openByKey('discovery')
     else if (/升级|agent|rollout/i.test(q)) openByKey('relay_agent')
     else if (/中转|跨网|relay/i.test(q)) openByKey('relay')
@@ -598,8 +612,12 @@ function navTo(n: any) {
     if (/建站|站点|反代|宝塔|1panel|nginx|openresty|vhost|acme|site|proxy/i.test(q)) openByKey('site_ops')
     else openByKey('files')
   } else if (n.key === 'backup') {
-    if (/网络|交换机|路由器|漂移|net.?config|vrp|comware|ios/i.test(q)) openByKey('net_config')
+    if (/数据库|热备|rpo|rto|演练|mysql|redis|dameng|db.?backup|drill/i.test(q)) openByKey('db_backup')
+    else if (/网络|交换机|路由器|漂移|net.?config|vrp|comware|ios/i.test(q)) openByKey('net_config')
     else openByKey('backup')
+  } else if (n.key === 'vuln') {
+    if (/等保|基线|合规|密评|豁免|答复|compliance|mlps|cis/i.test(q)) openByKey('compliance_ops')
+    else openByKey('vuln')
   } else if (n.key === 'duty') {
     if (/事件|闭环|交接|归并|影响|incident|handoff|blast/i.test(q)) openByKey('incident_ops')
     else openByKey('duty')
