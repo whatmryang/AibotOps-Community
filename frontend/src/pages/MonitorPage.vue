@@ -150,11 +150,16 @@
     </template>
 
     <template v-if="tab === 'alerts'">
-      <div class="ws-seg" role="group" aria-label="告警与根因视图">
-        <button type="button" :aria-pressed="alertSub === 'queue'" :class="{ on: alertSub === 'queue' }" @click="alertSub = 'queue'">告警事件队列</button>
-        <button type="button" :aria-pressed="alertSub === 'incidents'" :class="{ on: alertSub === 'incidents' }" @click="alertSub = 'incidents'; loadIncidents()">
-          AI 风暴聚合根因<span v-if="incidents.length" class="ws-cnt">{{ incidents.length }}</span>
-        </button>
+      <div class="ws-toolbar">
+        <div class="ws-seg" role="group" aria-label="告警与根因视图">
+          <button type="button" :aria-pressed="alertSub === 'queue'" :class="{ on: alertSub === 'queue' }" @click="alertSub = 'queue'">告警事件队列</button>
+          <button type="button" :aria-pressed="alertSub === 'incidents'" :class="{ on: alertSub === 'incidents' }" @click="alertSub = 'incidents'; loadIncidents()">
+            AI 风暴聚合根因<span v-if="incidents.length" class="ws-cnt">{{ incidents.length }}</span>
+          </button>
+        </div>
+        <div v-if="sectionEnabled('incident_ops')" class="ws-spacer">
+          <button type="button" class="mini" @click="goIncidentOps">事件闭环与交接 ↗</button>
+        </div>
       </div>
 
       <AlertQueue v-show="alertSub === 'queue'" ref="queue" :compact="false" @open="openAlerts" />
@@ -467,6 +472,11 @@ import { auth, can } from '../auth'
 import Gauge from '../components/Gauge.vue'
 import LineChart from '../components/LineChart.vue'
 import WsDrawer from '../components/WsDrawer.vue'
+import { sectionEnabled } from '../commercial'
+
+function goIncidentOps() {
+  window.dispatchEvent(new CustomEvent('aibotops-nav', { detail: 'incident_ops' }))
+}
 
 const alertSub = ref<'queue' | 'incidents'>('queue')
 

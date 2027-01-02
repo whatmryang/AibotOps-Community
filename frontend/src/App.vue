@@ -36,7 +36,7 @@
       </div>
     </aside>
     <main>
-      <div v-if="demo" class="demo-note"><span>社区版体验 R37 · 样例数据只读</span><button @click="goSettings('edition')">版本与授权 ↗</button></div>
+      <div v-if="demo" class="demo-note"><span>社区版体验 R44 · 样例数据只读</span><button @click="goSettings('edition')">版本与授权 ↗</button></div>
       <div class="topbar">
         <button class="icon-btn desktop-icon" :title="collapsed?'展开导航':'折叠导航'" @click="collapsed=!collapsed"><UiIcon :name="collapsed?'expand':'fold'" :size="18"/></button>
         <button class="icon-btn mobile-icon" aria-label="打开菜单" @click="drawer=true"><UiIcon name="menu" :size="20"/></button>
@@ -86,7 +86,7 @@
               <component :is="activeSubComponent" :key="activeSubKey" v-bind="activeSubProps"
                 @navigate="openByKey" @settings="goSettings" @jobs="openByKey('jobs')" @refresh="onSubRefresh" />
             </div>
-            <component v-else :is="activeSubComponent" :key="activeSubKey" v-bind="activeSubProps"
+            <component v-else ref="activeView" :is="activeSubComponent" :key="activeSubKey" v-bind="activeSubProps"
               @exit="exitScreen" @navigate="openByKey" @settings="goSettings" @jobs="openByKey('jobs')" @refresh="onSubRefresh" />
           </div>
         </div>
@@ -131,7 +131,13 @@ import SecurityPage from './pages/SecurityPage.vue'
 import BigScreenPage from './pages/BigScreenPage.vue'
 import BizPage from './pages/BizPage.vue'
 import BackupPage from './pages/BackupPage.vue'
+import NetConfigPage from './pages/NetConfigPage.vue'
 import DutyPage from './pages/DutyPage.vue'
+import IncidentOpsPage from './pages/IncidentOpsPage.vue'
+import CertSloPage from './pages/CertSloPage.vue'
+import ChangeWindowPage from './pages/ChangeWindowPage.vue'
+import CapacityLifecyclePage from './pages/CapacityLifecyclePage.vue'
+import SiteOpsPage from './pages/SiteOpsPage.vue'
 import DiscoveryPage from './pages/DiscoveryPage.vue'
 import ScriptsPage from './pages/ScriptsPage.vue'
 import CommercialPage from './pages/CommercialPage.vue'
@@ -250,7 +256,11 @@ type SubTabDef = {
 
 const subTabState = reactive<Record<string, string>>({
   hosts: 'hosts',
+  files: 'files',
+  backup: 'backup',
+  duty: 'duty',
   service: 'service',
+  jobs: 'jobs',
   inspection: 'inspection',
   tickets: 'tickets',
 })
@@ -260,15 +270,33 @@ function onSubRefresh() { subRefreshTick.value++ }
 const WORKSPACES: Record<string, SubTabDef[]> = {
   hosts: [
     { key: 'hosts', label: '资产台账', comp: HostsPage, allowed: () => true },
+    { key: 'capacity_ops', label: '容量与维保台账', comp: CapacityLifecyclePage, wrap: true, allowed: () => !demo && sectionEnabled('capacity_ops') },
     { key: 'discovery', label: '网段发现', comp: DiscoveryPage, allowed: () => !demo && !requiredTier('discovery') },
     { key: 'relay', label: '跨网中转', comp: RelayOps, wrap: true, allowed: () => !demo && sectionEnabled('relay') },
     { key: 'relay_agent', label: 'Agent 升级', comp: AdvancedOps, wrap: true, props: { section: 'relay', flat: true }, allowed: () => !demo && sectionEnabled('relay') && can('asset_manage') && can('exec_submit') },
   ],
+  files: [
+    { key: 'files', label: '文件资源管理', comp: FilesPage, allowed: () => true },
+    { key: 'site_ops', label: '站点与反代编排', comp: SiteOpsPage, wrap: true, allowed: () => !demo && sectionEnabled('site_ops') },
+  ],
+  backup: [
+    { key: 'backup', label: '主机文件快照', comp: BackupPage, allowed: () => true },
+    { key: 'net_config', label: '网络设备配置', comp: NetConfigPage, wrap: true, allowed: () => !demo && sectionEnabled('net_config') },
+  ],
+  duty: [
+    { key: 'duty', label: '值班排班', comp: DutyPage, allowed: () => true },
+    { key: 'incident_ops', label: '事件闭环与交接', comp: IncidentOpsPage, wrap: true, allowed: () => !demo && sectionEnabled('incident_ops') },
+  ],
   service: [
     { key: 'service', label: '服务拨测', comp: ServicePage, allowed: () => !demo && !requiredTier('service') },
+    { key: 'cert_slo', label: '证书与 SLO 预算', comp: CertSloPage, wrap: true, allowed: () => !demo && sectionEnabled('cert_slo') },
     { key: 'biz', label: '业务打点', comp: BizPage, allowed: () => !demo && !requiredTier('biz') },
     { key: 'topology', label: '拓扑与影响', comp: ImpactOps, wrap: true, props: { section: 'impact' }, allowed: () => !demo && sectionEnabled('topology') },
     { key: 'topology_discover', label: '连接依赖发现', comp: AdvancedOps, wrap: true, props: { section: 'impact', flat: true }, allowed: () => !demo && sectionEnabled('topology') && can('monitor_manage') },
+  ],
+  jobs: [
+    { key: 'jobs', label: '任务审批队列', comp: JobsPage, allowed: () => !demo && !requiredTier('jobs') },
+    { key: 'change_ops', label: '变更单与封网窗口', comp: ChangeWindowPage, wrap: true, allowed: () => !demo && sectionEnabled('change_ops') },
   ],
   inspection: [
     { key: 'inspection', label: '全量巡检', comp: InspectionPage, allowed: () => !demo && !requiredTier('inspection') },
@@ -286,6 +314,12 @@ const WORKSPACES: Record<string, SubTabDef[]> = {
 // 吸收的子模块路由映射：支持 `/` 搜索、站内跳转、`aibotops-nav` 深链兼容
 const SUB_ROUTE_MAP: Record<string, { parent: string; sub?: string; settings?: string; clusterTab?: number; usersTab?: string }> = {
   discovery: { parent: 'hosts', sub: 'discovery' },
+  capacity_ops: { parent: 'hosts', sub: 'capacity_ops' },
+  site_ops: { parent: 'files', sub: 'site_ops' },
+  net_config: { parent: 'backup', sub: 'net_config' },
+  incident_ops: { parent: 'duty', sub: 'incident_ops' },
+  cert_slo: { parent: 'service', sub: 'cert_slo' },
+  change_ops: { parent: 'jobs', sub: 'change_ops' },
   relay: { parent: 'hosts', sub: 'relay' },
   relay_agent: { parent: 'hosts', sub: 'relay_agent' },
   biz: { parent: 'service', sub: 'biz' },
@@ -484,8 +518,12 @@ function itemSearchText(n: any, groupTitle: string): string {
   const parts = [n.label, englishText(n.label), n.key, groupTitle, englishText(groupTitle)]
   const subs = (WORKSPACES[n.key] || []).filter(t => t.allowed())
   for (const s of subs) parts.push(s.label, englishText(s.label), s.key)
-  if (n.key === 'hosts') parts.push('主机管理 hosts assets')
-  if (n.key === 'service') parts.push('服务拨测 业务打点 业务拓扑 依赖发现 service biz topology impact')
+  if (n.key === 'hosts') parts.push('主机管理 容量 预测 维保 临期 闲置 降本 hosts assets capacity lifecycle warranty')
+  if (n.key === 'files') parts.push('文件管理 建站 站点 反代 宝塔 1panel nginx openresty vhost acme site proxy')
+  if (n.key === 'backup') parts.push('主机文件快照 网络设备配置 漂移检测 config backup network switch router vrp comware ios')
+  if (n.key === 'duty') parts.push('值班排班 事件闭环 交接 值班交接 影响面 告警归并 incident handoff blast radius duty')
+  if (n.key === 'service') parts.push('服务拨测 证书 到期 ssl tls slo 错误预算 可用性预算 业务打点 业务拓扑 依赖发现 service cert budget biz topology impact')
+  if (n.key === 'jobs') parts.push('任务与审批 任务审批队列 变更单 封网 冻结 变更窗口 change freeze window approval')
   if (n.key === 'inspection') parts.push('一键巡检 异常排查 智能处置 自动处置策略 inspection anomaly autonomy')
   if (n.key === 'cluster') parts.push('双机集群 异地灾备 存储目标与副本 cluster recovery dr backup')
   if (n.key === 'tickets') parts.push('客户工单 客户运营 授权订单 tickets billing orders')
@@ -552,14 +590,28 @@ function navTo(n: any) {
   if (!searchTerm) return
   const q = searchTerm.toLowerCase()
   if (n.key === 'hosts') {
-    if (/发现|discovery/i.test(q)) openByKey('discovery')
+    if (/容量|预测|维保|临期|闲置|降本|capacity|lifecycle|warranty/i.test(q)) openByKey('capacity_ops')
+    else if (/发现|discovery/i.test(q)) openByKey('discovery')
     else if (/升级|agent|rollout/i.test(q)) openByKey('relay_agent')
     else if (/中转|跨网|relay/i.test(q)) openByKey('relay')
+  } else if (n.key === 'files') {
+    if (/建站|站点|反代|宝塔|1panel|nginx|openresty|vhost|acme|site|proxy/i.test(q)) openByKey('site_ops')
+    else openByKey('files')
+  } else if (n.key === 'backup') {
+    if (/网络|交换机|路由器|漂移|net.?config|vrp|comware|ios/i.test(q)) openByKey('net_config')
+    else openByKey('backup')
+  } else if (n.key === 'duty') {
+    if (/事件|闭环|交接|归并|影响|incident|handoff|blast/i.test(q)) openByKey('incident_ops')
+    else openByKey('duty')
   } else if (n.key === 'service') {
     if (/依赖|dependency/i.test(q)) openByKey('topology_discover')
     else if (/拓扑|影响|topology|impact/i.test(q)) openByKey('topology')
+    else if (/证书|到期|ssl|tls|slo|预算|cert|budget/i.test(q)) openByKey('cert_slo')
     else if (/打点|biz/i.test(q)) openByKey('biz')
     else openByKey('service')
+  } else if (n.key === 'jobs') {
+    if (/变更单|封网|冻结|变更窗口|change|freeze/i.test(q)) openByKey('change_ops')
+    else openByKey('jobs')
   } else if (n.key === 'inspection') {
     if (/策略|policy/i.test(q)) openByKey('autonomy_policy')
     else if (/复盘|处置|autonomy|remediation/i.test(q)) openByKey('autonomy')
@@ -618,6 +670,7 @@ onMounted(() => {
   window.addEventListener('keydown', shortcuts)
 })
 function focusQueue(key: string) {
+  if (subTabState[key]) subTabState[key] = key
   openByKey(key)
   nextTick(() => { if (page.value === key) activeView.value?.focusQueue?.() })
 }

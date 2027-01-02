@@ -1,4 +1,4 @@
-# AibotOps Community Setup & Operations Guide (R34 / V1.0.7)
+# AibotOps Community Setup & Operations Guide (R44 / V1.2.0)
 
 [Back to README](../README.en.md) · [简体中文](GUIDE.md) · [Edition Matrix](../VERSIONS.en.md) · [Live Demo](https://ops.jyops.cn/)
 
@@ -31,7 +31,7 @@ R34 removes the legacy `CE_ADMIN_SECRET` `.env` login:
 1. Open [http://127.0.0.1:8180/](http://127.0.0.1:8180/) in a controlled network.
 2. Click **Create account**. The **first registered user automatically becomes the local administrator**.
 3. Public registration closes immediately after the first admin is created (no default password).
-4. Manage team members under **Users & roles** with **Administrator / Operations / Development / Read-only** permissions.
+4. Manage team members under **User Management** with **Administrator / Operations / Development / Read-only** permissions.
 
 ## 3. Chinese / English Switching
 

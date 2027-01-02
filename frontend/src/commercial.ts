@@ -11,6 +11,12 @@ export const commercial:Record<string,Module>={
   billing:{section:'billing',icon:'orgs',allowed:()=>featEnabled('work_orders')&&isPlatformAdmin()},
   cluster:{section:'cluster',icon:'hosts',allowed:()=>isPlatformAdmin()&&can('settings_manage')&&featEnabled('dr_ops')},
   delivery:{section:'delivery',icon:'report',allowed:()=>featEnabled('work_orders')&&isPlatformAdmin()&&can('settings_manage')},
+  net_config:{section:'net_config',icon:'backup',allowed:()=>featEnabled('inspection')},
+  incident_ops:{section:'incident_ops',icon:'duty',allowed:()=>featEnabled('inspection')},
+  cert_slo:{section:'cert_slo',icon:'service',allowed:()=>featEnabled('service_checks')},
+  change_ops:{section:'change_ops',icon:'jobs',allowed:()=>featEnabled('team_jobs')},
+  capacity_ops:{section:'capacity_ops',icon:'hosts',allowed:()=>featEnabled('batch_assets')},
+  site_ops:{section:'site_ops',icon:'files',allowed:()=>featEnabled('multi_waf')},
 }
 export function sectionEnabled(key:string){
  return !['community','demo'].includes(import.meta.env.MODE) && !!commercial[key]?.allowed()

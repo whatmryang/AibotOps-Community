@@ -12,6 +12,7 @@
         </span>
       </div>
       <div class="ws-acts">
+        <button v-if="sectionEnabled('site_ops')" class="btn" type="button" @click="goSiteOps">站点与反代编排 ↗</button>
         <button class="btn" type="button" @click="loadAll">刷新</button>
         <button class="btn primary" type="button" v-if="isAdmin" @click="openCreateSite">＋ 添加防护应用</button>
       </div>
@@ -726,6 +727,10 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { featEnabled } from '../features'
+import { sectionEnabled } from '../commercial'
+function goSiteOps() {
+  window.dispatchEvent(new CustomEvent('aibotops-nav', { detail: 'site_ops' }))
+}
 import { usePagePolling } from '../usePagePolling'
 import { api, API_BASE } from '../api'
 import { auth, isPlatformAdmin } from '../auth'

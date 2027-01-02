@@ -1,5 +1,5 @@
 #!/bin/sh
-# First launch or repeatable update for AibotOps Community (R34 / V1.0.7).
+# First launch or repeatable update for AibotOps Community (R44 / V1.2.0).
 set -eu
 cd "$(dirname "$0")/.."
 prebuilt=0
