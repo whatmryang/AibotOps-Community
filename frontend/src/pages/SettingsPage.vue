@@ -17,6 +17,9 @@
     <DutyContacts v-if="panel===9" :demo="demo" @open="$emit('navigate','duty')"/>
     <AlertSettings v-if="panel===7"/>
     <ExpertSupport v-if="panel===8"/>
+    <SelfCheckPage v-if="panel===11 && !freePackage && !demo && platformOwner() && featEnabled('selfcheck')" class="ws-embedded"/>
+    <DeployPage v-if="panel===12 && !freePackage && !demo && platformOwner() && featEnabled('smart_deploy')" class="ws-embedded"/>
+    <DeliveryPage v-if="panel===13 && !freePackage && !demo && platformOwner() && featEnabled('work_orders')" class="ws-embedded"/>
     <section class="models-demo" v-if="demo&&panel===0">
       <h3>模型与路由</h3><p>只读样例 · 自建实例可在此设置模型端点、保存密钥并指定不同任务使用的模型。</p>
       <div><article><b>规划模型</b><strong>本地模型 · 推理</strong><p>用于复杂分析、任务规划和重点故障诊断。</p></article>
@@ -31,6 +34,7 @@
     <dialog ref="legal" class="license-doc"><button @click="legal?.close()">关闭</button><div>{{ policy==='terms'?terms:privacy }}</div></dialog>
     <p class="warn8" v-if="loadError&&panel===0">{{loadError}} <button @click="reloadConfig">重新加载</button></p>
     <p class="warn8" v-if="panel===2&&!ret">保留策略尚未加载成功 <button @click="loadRet">重新加载</button></p>
+    <p class="warn8" v-if="!freePackage&&panel===3&&!shopReady">充值配置尚未加载成功 <button @click="loadShop">重新加载</button></p>
     <p class="warn8" v-if="panel===4&&!usage">用量统计尚未加载成功 <button @click="loadUsage">重新加载</button></p>
 
     <div class="wrap">
@@ -130,6 +134,88 @@
             <div class="actions" style="grid-column:span 2">
               <button class="btn primary" @click="saveRouting" :disabled="busy||!dirty||!!loadError">保存路由</button>
             </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- License -->
+      <div v-if="!freePackage&&panel===3&&!lic.version" class="bar9">{{ licError||'读取授权中…' }}<button @click="loadLic">刷新授权</button></div>
+      <div class="card" v-if="!freePackage&&panel===3&&lic.version">
+        <div class="card-head">
+          <b>License 授权</b>
+          <span v-if="lic.license_status === 'valid'" class="tag green">已激活 · {{ lic.edition }}</span>
+          <span v-else-if="lic.license_status === 'expired'" class="tag orange">已过期</span>
+          <span v-else-if="lic.license_status === 'invalid'" class="tag red">无效</span>
+          <span v-else-if="lic.license_status==='machine_mismatch'" class="tag red">机器不匹配</span>
+          <span v-else class="tag cyan">社区版</span>
+          <button @click="loadLic" :disabled="busy">刷新授权</button>
+          <button class="btn sm" @click="showPricing = true">查看详细功能对比</button>
+          <button class="btn sm" @click="panel=8">咨询专业运维</button>
+        </div>
+        <div class="bar9">
+          <b>已纳管 {{ lic.used_hosts }} 台</b>
+          <progress v-if="lic.max_hosts" :value="lic.used_hosts" :max="lic.max_hosts"></progress>
+          <span :class="{problem9:lic.max_hosts&&lic.used_hosts>=lic.max_hosts}">{{ !lic.max_hosts?'不限数量':lic.used_hosts>=lic.max_hosts?'已达上限':'剩余 '+(lic.max_hosts-lic.used_hosts)+' 台' }}</span>
+        </div>
+        <div v-if="lic.license_status === 'valid'" class="lic-info">
+          <div>授权对象：<b>{{ lic.licensee }}</b></div>
+          <div>纳管上限：<b>{{ !lic.max_hosts ? '不限' : lic.max_hosts + ' 台' }}</b></div>
+          <div>有效期至：<b>{{ lic.expires_at || '永久' }}</b>
+            <span v-if="lic.expiring_days != null" class="tag orange">{{ lic.expiring_days }} 天后到期</span>
+          </div>
+          <div v-if="lic.support_until">维保至：<b>{{ lic.support_until }}</b>
+            <span v-if="lic.support_expired" class="tag orange">维保已到期，续费后恢复升级与支持</span>
+            <span v-else-if="lic.support_days_left != null && lic.support_days_left <= 30" class="tag orange">维保 {{ lic.support_days_left }} 天后到期</span>
+          </div>
+          <div v-if="lic.whitelabelName" class="dim">白标品牌：{{ lic.whitelabelName }}</div>
+          <div class="lic-act">
+            <button class="btn sm" @click="toggleLic()">更换 License</button>
+            <button class="btn sm danger" :disabled="busy" @click="deactivate">停用（回社区版）</button>
+          </div>
+        </div>
+        <div v-else class="lic-info">
+          <div class="dim">当前按社区版额度管理，激活前可先校验授权内容。</div>
+          <div class="lic-act">
+            <button class="btn sm primary" @click="toggleLic()">{{ showLic ? '收起' : '激活 License' }}</button>
+          </div>
+        </div>
+        <div v-if="showLic" class="lic-form">
+          <div class="mc-row">
+            <span class="dim small">本机机器码（购买时提供给签发方绑机）：</span>
+            <code class="mono mc">{{ machineCode || '—' }}</code>
+            <button class="btn sm" @click="copyMc" v-if="machineCode">复制</button>
+          </div>
+          <textarea v-model="licText" :disabled="busy" rows="3" autocomplete="off" spellcheck="false" style="-webkit-text-security:disc" placeholder="粘贴授权串，仅用于本次校验"></textarea>
+          <button class="btn sm" @click="previewLic" :disabled="busy||!licText.trim()">校验授权</button>
+          <div v-if="preview" class="bar9">
+            <b>{{ preview.edition }} · {{ preview.licensee }}</b>
+            <span>上限 {{ preview.max_hosts || '不限' }} · 有效期 {{ preview.expires_at || '永久' }} · 维保 {{ preview.support_until || '未指定' }}</span>
+            <span v-if="preview.max_hosts&&preview.used_hosts>preview.max_hosts" class="problem9">当前已纳管 {{ preview.used_hosts }} 台，超过新额度，已阻止替换</span>
+            <span v-if="preview.unchanged">此授权已生效，无需重复激活</span>
+          <span v-else-if="preview.version!==lic.version" class="problem9">当前授权已变化，请刷新后再校验</span>
+          <span v-else-if="!preview.exceeds">签名与适用范围校验通过，当前已纳管 {{preview.used_hosts}} 台</span>
+          <button class="btn primary sm" @click="activate" :disabled="busy||preview.exceeds||preview.unchanged||preview.version!==lic.version">确认激活</button>
+          </div>
+          <p v-if="licError" class="problem9">{{ licError }}</p>
+        </div>
+      </div>
+
+      <!-- 官方 Token 充值入口（对接运营方 One API / token 商店） -->
+      <div class="card" v-if="!freePackage&&panel===3&&shopReady">
+        <div class="card-head">
+          <b>自定义外部商店链接</b>
+          <span class="dim small">配置后，所有用户在 AI 控制台看到「购买 Token」引导（跳转到你的 token 商店，如 One API）；购买后把 Key 填回模型端点即用</span>
+          <span :class="['tag', shop.enabled ? 'green' : 'gray']" style="margin-left:8px">{{ shop.enabled ? '已启用' : '未启用' }}</span>
+        </div>
+        <div class="shop-form">
+          <label class="chk"><input type="checkbox" v-model="shopForm.enabled" /> 启用充值入口</label>
+          <label class="fld">商店名称 <input v-model="shopForm.shop_name" placeholder="如：CNAIbot Token 商店" /></label>
+          <label class="fld">商店 URL <input v-model="shopForm.shop_url" class="mono" placeholder="https://token.cnaibot.com（用户点击跳转购买）" /></label>
+          <label class="fld">引导文案 <input v-model="shopForm.help_text" placeholder="该链接仅用于另行开设的外部商店" /></label>
+          <label class="fld">备注（选填，如客服微信） <input v-model="shopForm.qr_note" placeholder="客服微信：xxx" /></label>
+          <div class="lic-act">
+            <button class="btn sm primary" @click="saveShop" :disabled="busy">保存</button>
+            <a v-if="shop.enabled && shop.shop_url" class="btn sm" :href="shop.shop_url" target="_blank" rel="noopener noreferrer">预览商店页 ↗</a>
           </div>
         </div>
       </div>
@@ -287,6 +373,7 @@
       </div>
     </div>
     </div></div>
+    <PricingModal v-if="showPricing" @close="showPricing = false" />
   </div>
 </template>
 
@@ -306,6 +393,9 @@ import AlertSettings from '../components/AlertSettings.vue'
 import ExpertSupport from '../components/ExpertSupport.vue'
 import GatewayAccount from '../components/GatewayAccount.vue'
 import Editions from '../components/Editions.vue'
+import SelfCheckPage from './SelfCheckPage.vue'
+import DeployPage from './DeployPage.vue'
+import DeliveryPage from './DeliveryPage.vue'
 import terms from '../components/terms.txt?raw'
 import privacy from '../components/privacy.txt?raw'
 import { featEnabled, features as versionFeatures } from '../features'
@@ -327,17 +417,23 @@ const settingsTabs=computed(()=>{
  list.push({id:8,name:'专业运维'})
  if(demo||versionFeatures.edition==='community'&&!versionFeatures.unlocked_by_env)list.push({id:5,name:'版本与授权'})
  if(!freePackage)list.push({id:3,name:list.some(x=>x.id===5)?'商业授权':'版本与授权'})
+ if(!freePackage&&!demo&&platformOwner()){
+   if(featEnabled('selfcheck'))list.push({id:11,name:'平台自检'})
+   if(featEnabled('smart_deploy'))list.push({id:12,name:'平台灰度发布'})
+   if(featEnabled('work_orders'))list.push({id:13,name:'交付与升级验收'})
+ }
  return list
 })
-const settingsIcons:Record<number,string>={7:'bell',9:'duty',1:'mail',0:'chat',6:'cloud',4:'report',2:'disk',8:'info',5:'key',3:'lock'}
+const settingsIcons:Record<number,string>={7:'bell',9:'duty',1:'mail',0:'chat',6:'cloud',4:'report',2:'disk',8:'info',5:'key',3:'lock',11:'selfcheck',12:'deploy',13:'report'}
 const settingsGroups=computed(()=>[
  {name:'通知与值班',ids:[7,9,1]},
  {name:'AI 配置',ids:[0,6,4]},
- {name:'平台与服务',ids:[2,8,5,3]}
+ {name:'平台与服务',ids:[2,8,5,3]},
+ {name:'平台运维与交付',ids:[11,12,13]}
 ].map(group=>({name:group.name,items:group.ids.flatMap(id=>settingsTabs.value.filter(t=>t.id===id))})).filter(group=>group.items.length))
 function settingsLink(e:Event){
  const key=(e as CustomEvent).detail
- const map:Record<string,number>={expert:8,duty:9,models:0,gateway:6,notify:7,edition:settingsTabs.value.some(x=>x.id===5)?5:3}
+ const map:Record<string,number>={expert:8,duty:9,models:0,gateway:6,notify:7,edition:settingsTabs.value.some(x=>x.id===5)?5:3,selfcheck:11,deploy:12,delivery:13}
  const target=map[key]??7
  if(settingsTabs.value.some(x=>x.id===target))panel.value=target
 }
@@ -370,6 +466,96 @@ const ksEnabled = ref(false)
 
 function addKs() {
   epForm.value.key_schedule.push({ from: '22:00', to: '08:00', api_key: '', label: '', api_key_masked: '' })
+}
+
+// License
+const lic = ref<any>({ license_status: 'none', edition: 'community', max_hosts: 3, licensee: '', expires_at: '', expiring_days: null, whitelabelName: '' })
+const showLic = ref(false)
+const licText = ref('')
+const machineCode = ref('')
+const showPricing = ref(false)
+
+// Token 充值入口
+const shop = ref<any>({ enabled: false })
+const shopForm = ref<any>({ enabled: false, shop_name: '', shop_url: '', help_text: '', qr_note: '' })
+async function loadShop() {
+  try {
+    shop.value = await api.get('/api/token-shop')
+    shopReady.value=true
+    shopForm.value = { enabled: shop.value.enabled, shop_name: shop.value.shop_name || '',
+      shop_url: shop.value.shop_url || '', help_text: shop.value.help_text || '', qr_note: shop.value.qr_note || '' }
+  } catch { /* */ }
+}
+async function saveShop() {
+  if (shopForm.value.enabled && !/^https?:\/\//.test(shopForm.value.shop_url || '')) {
+    return say(false, '启用充值入口需填写有效的商店 URL')
+  }
+  busy.value = true
+  try {
+    shop.value = await api.put('/api/token-shop', shopForm.value)
+    say(true, '✔ Token 充值入口已保存')
+  } catch (e: any) { say(false, e.message) }
+  finally { busy.value = false }
+}
+
+const licError=ref(''),preview=ref<any>(null)
+function clearLicense(){licText.value='';preview.value=null;showLic.value=false}
+function toggleLic(){if(showLic.value)clearLicense();else showLic.value=true}
+watch(licText,()=>{preview.value=null;licError.value=''})
+watch(panel,()=>clearLicense())
+onDeactivated(clearLicense)
+async function previewLic(){
+ busy.value=true;licError.value='';preview.value=null
+ const raw=licText.value.trim()
+ try{const data=await api.post('/api/license/preview',{license:raw});if(licText.value.trim()===raw)preview.value=data}
+ catch(e:any){licError.value=e.message}
+ finally{busy.value=false}
+}
+async function loadLic() {
+    clearLicense()
+    licError.value=''
+  try {
+    const s = await api.get('/api/license/overview')
+    lic.value = s
+  } catch(e:any){lic.value={};licError.value=e.message;return}
+  try {
+    machineCode.value = (await api.get('/api/license/machine-code')).machine_code
+  } catch { /* */ }
+}
+
+async function copyMc() {
+  try { await navigator.clipboard.writeText(machineCode.value); say(true, '✔ 机器码已复制') }
+  catch { prompt('手动复制机器码：', machineCode.value) }
+}
+
+async function activate() {
+    if(!preview.value||preview.value.exceeds||preview.value.unchanged||preview.value.version!==lic.value.version||!confirm('确认应用已校验的授权？现有授权将被替换。'))return
+  busy.value = true
+  try {
+    const receipt=await api.post('/api/license', { license: licText.value.trim(),expected:lic.value.version })
+    showLic.value = false
+    licText.value = ''
+    await loadLic()
+    if(lic.value.version!==receipt.version||lic.value.license_status!=='valid'||lic.value.edition!==receipt.edition)throw Error('激活已提交，请刷新确认授权状态')
+    say(true, '授权已写入并回读确认')
+    await fetchBrand(true)
+    await fetchFeatures()
+    document.title = brand.name
+  } catch (e: any) { say(false, '✘ ' + e.message) }
+  finally { busy.value = false }
+}
+
+async function deactivate() {
+  if (!confirm('停用 License 回到社区版？超出的纳管资产不会被删除，但无法新增。')) return
+  try {
+    busy.value=true
+      await api.del('/api/license?expected='+encodeURIComponent(lic.value.version))
+    say(true, '已停用，回到社区版')
+    await loadLic()
+    await fetchBrand(true)
+    await fetchFeatures()
+    document.title = brand.name
+  } catch (e: any) { say(false, e.message) } finally{busy.value=false}
 }
 
 // Token 用量
@@ -542,7 +728,7 @@ async function saveRouting(){
   finally{busy.value=false}
 }
 
-onMounted(() => { if(demo||!platformOwner())return; load();  loadUsage(); loadRet(); loadWh() })
+onMounted(() => { if(demo||!platformOwner())return; load(); if(!freePackage){loadLic(); loadShop()} loadUsage(); loadRet(); loadWh() })
 
 // ---- 待审任务出站 webhook（微信审批通道，默认关闭） ----
 const wh = ref<any>({ enabled: false, url: '', url_masked: '', has_secret: false, config_source: 'env' })

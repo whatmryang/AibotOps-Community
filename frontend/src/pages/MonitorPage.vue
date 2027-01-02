@@ -1,16 +1,23 @@
 <template>
   <div class="page" ref="monitorPage">
-    <div class="top">
-      <h2>监控中心</h2>
-      <div>
-        <button v-if="canManage && tab !== 'alerts' && tab !== 'delivery' && tab !== 'diagnostics'" @click="collectNow" :disabled="busy">立即采集</button>
-        <button :class="{ 'tab-on': tab === 'hosts' }" @click="tab = 'hosts'">主机视图</button>
-        <button :class="{ 'tab-on': tab === 'alerts' }" @click="openAlerts">告警事件</button>
-        <button :class="{ 'tab-on': tab === 'delivery' }" @click="tab = 'delivery'">通知投递</button>
-        <button :class="{ 'tab-on': tab === 'diagnostics' }" @click="tab = 'diagnostics'">通知诊断</button>
-        <button :class="{ 'tab-on': tab === 'rules' }" @click="tab = 'rules'">告警规则</button>
-        <button :class="{ 'tab-on': tab === 'stats' }" @click="openStats">告警分析</button>
+    <div class="ws-head">
+      <div class="ws-title">
+        <h2>监控中心</h2>
+        <span class="ws-pill" v-if="overview.length">{{ overview.length + ' 台主机' }}</span>
       </div>
+      <div class="ws-acts">
+        <button v-if="canManage && tab === 'hosts'" @click="collectNow" :disabled="busy">立即采集</button>
+      </div>
+    </div>
+
+    <div class="ws-tabs" role="tablist" aria-label="监控中心模块">
+      <button type="button" role="tab" :class="{ on: tab === 'hosts' }" :aria-selected="tab === 'hosts'" @click="tab = 'hosts'">主机监控</button>
+      <button type="button" role="tab" :class="{ on: tab === 'alerts' }" :aria-selected="tab === 'alerts'" @click="openAlerts">
+        告警与根因<span v-if="firingCount" class="ws-cnt alert">{{ firingCount }}</span>
+      </button>
+      <button type="button" role="tab" :class="{ on: tab === 'rules' }" :aria-selected="tab === 'rules'" @click="tab = 'rules'">规则与静默</button>
+      <button type="button" role="tab" :class="{ on: tab === 'delivery' }" :aria-selected="tab === 'delivery'" @click="tab = 'delivery'; notifyTab = 'log'">通知与诊断</button>
+      <button type="button" role="tab" :class="{ on: tab === 'stats' }" :aria-selected="tab === 'stats'" @click="openStats">告警趋势</button>
     </div>
 
     <div v-if="failedSection && (tab==='hosts' || tab==='rules')" class="card" role="alert">
@@ -140,38 +147,54 @@
         </div>
       </div>
 
-      <!-- AI 事件分析（告警风暴聚合根因） -->
-      <h3 class="sec">AI 事件分析
-        <span class="dim small">告警风暴自动聚合根因分析（10分钟内≥3条新告警触发，30分钟冷却）</span>
-        <button class="mini" style="margin-left:8px" @click="loadIncidents">⟳</button>
-        <button class="mini primary" v-if="canManage" :disabled="incBusy" @click="analyzeNow">
-          {{ incBusy ? '分析中…' : '立即分析' }}</button>
-      </h3>
-      <div class="card" v-if="incidents.length">
-        <div v-for="inc in incidents" :key="inc.id" class="inc-item" @click="openIncident(inc)">
-          <div class="inc-head">
-            <span :class="['tag', inc.status === 'done' ? 'green' : inc.status === 'failed' ? 'red' : 'blue']">
-              {{ ({ analyzing: '分析中', done: '已分析', failed: '失败' } as Record<string, string>)[inc.status] || inc.status }}</span>
-            <b>#{{ inc.id }}</b>
-            <span class="tag orange">{{ inc.alert_count }} 条告警</span>
-            <span class="dim small">{{ inc.host_names || '-' }}</span>
-            <span class="dim small" style="margin-left:auto">{{ ({ auto: '自动', manual: '手动', ai: 'AI' } as Record<string, string>)[inc.trigger] || inc.trigger }} · {{ fmt(inc.started_at) }}</span>
-          </div>
-          <div class="inc-summary" v-if="inc.summary">{{ inc.summary }}</div>
-        </div>
-      </div>
-      <div class="card dim empty" v-else>暂无聚合事件。发生告警风暴时自动分析，也可点「立即分析」手动触发</div>
-
     </template>
 
-    <AlertQueue v-if="tab === 'hosts' || tab === 'alerts'" ref="queue" :compact="tab === 'hosts'" @open="openAlerts" />
+    <template v-if="tab === 'alerts'">
+      <AlertQueue ref="queue" :compact="false" @open="openAlerts" />
 
-    <DeliveryLog v-if="tab === 'delivery'" :initial-channel="deliveryChannel"/>
-    <NotifyDiagnostics v-if="tab === 'diagnostics'" v-model:hours="diagnosticHours"
-      :can-configure="canConfigure" @details="openDelivery" />
+      <!-- AI 事件分析（告警风暴聚合根因） -->
+      <div class="ws-inline-panel">
+        <h3 class="sec">AI 事件分析
+          <span class="dim small">告警风暴自动聚合根因分析（10分钟内≥3条新告警触发，30分钟冷却）</span>
+          <button class="mini" style="margin-left:8px" @click="loadIncidents">⟳</button>
+          <button class="mini primary" v-if="canManage" :disabled="incBusy" @click="analyzeNow">
+            {{ incBusy ? '分析中…' : '立即分析' }}</button>
+        </h3>
+        <div class="card" v-if="incidents.length">
+          <div v-for="inc in incidents" :key="inc.id" class="inc-item" @click="openIncident(inc)">
+            <div class="inc-head">
+              <span :class="['tag', inc.status === 'done' ? 'green' : inc.status === 'failed' ? 'red' : 'blue']">
+                {{ ({ analyzing: '分析中', done: '已分析', failed: '失败' } as Record<string, string>)[inc.status] || inc.status }}</span>
+              <b>#{{ inc.id }}</b>
+              <span class="tag orange">{{ inc.alert_count }} 条告警</span>
+              <span class="dim small">{{ inc.host_names || '-' }}</span>
+              <span class="dim small" style="margin-left:auto">{{ ({ auto: '自动', manual: '手动', ai: 'AI' } as Record<string, string>)[inc.trigger] || inc.trigger }} · {{ fmt(inc.started_at) }}</span>
+            </div>
+            <div class="inc-summary" v-if="inc.summary">{{ inc.summary }}</div>
+          </div>
+        </div>
+        <div class="card dim empty" v-else>暂无聚合事件。发生告警风暴时自动分析，也可点「立即分析」手动触发</div>
+      </div>
+    </template>
+
+    <template v-if="tab === 'delivery'">
+      <div class="ws-seg" role="group" aria-label="通知与诊断视图">
+        <button type="button" :aria-pressed="notifyTab === 'log'" :class="{ on: notifyTab === 'log' }" @click="notifyTab = 'log'">通知投递记录</button>
+        <button type="button" :aria-pressed="notifyTab === 'diag'" :class="{ on: notifyTab === 'diag' }" @click="notifyTab = 'diag'">渠道健康诊断</button>
+      </div>
+      <DeliveryLog v-if="notifyTab === 'log'" :initial-channel="deliveryChannel"/>
+      <NotifyDiagnostics v-else v-model:hours="diagnosticHours"
+        :can-configure="canConfigure" @details="openDelivery" />
+    </template>
     <!-- 告警规则视图 -->
     <template v-if="tab === 'rules'">
-      <div class="card">
+      <div class="ws-seg" role="group" aria-label="规则与静默分类">
+        <button type="button" :aria-pressed="ruleTab === 'rules'" :class="{ on: ruleTab === 'rules' }" @click="ruleTab = 'rules'">告警规则<span class="ws-cnt">{{ rules.length }}</span></button>
+        <button type="button" :aria-pressed="ruleTab === 'maint'" :class="{ on: ruleTab === 'maint' }" @click="ruleTab = 'maint'">维护窗口<span class="ws-cnt">{{ maints.length }}</span></button>
+        <button type="button" :aria-pressed="ruleTab === 'mutes'" :class="{ on: ruleTab === 'mutes' }" @click="ruleTab = 'mutes'">临时静默<span class="ws-cnt">{{ mutes.length }}</span></button>
+        <button type="button" :aria-pressed="ruleTab === 'templates'" :class="{ on: ruleTab === 'templates' }" @click="ruleTab = 'templates'">通知模板</button>
+      </div>
+      <div class="card" v-if="ruleTab === 'maint'">
         <div class="rule-top">
           <h3>维护窗口 <span class="dim small">计划内维护期间告警照常记录但静默不通知，避免告警风暴</span></h3>
           <button class="primary mini" @click="openMaint" v-if="canManage">＋ 新窗口</button>
@@ -198,7 +221,7 @@
         <div v-else class="dim empty">暂无维护窗口。计划升级/重启/割接前建一个，期间告警静默</div>
       </div>
 
-      <div class="card">
+      <div class="card" v-if="ruleTab === 'mutes'">
         <div class="rule-top">
           <h3>临时静默 <span class="dim small">按规则/主机/指标压制已知噪音（如常年92%的老磁盘），命中仍记录但不通知</span></h3>
           <button class="primary mini" @click="openMute" v-if="canManage">＋ 新静默</button>
@@ -224,12 +247,12 @@
         <div v-else class="dim empty">暂无静默规则。已知噪音告警可临时压制，最长30天，禁止全维度为空的"全局静默"</div>
       </div>
 
-      <div v-if="canConfigure || isSample" class="card">
+      <div v-if="(canConfigure || isSample) && ruleTab === 'rules'" class="card">
         <div class="rule-top"><h3>告警通知</h3><button class="mini" @click="$emit('settings','notify')">设置通知人和渠道</button></div>
         <p class="dim small">在系统设置中管理联系人与投递目标。创建规则时可直接选择已启用的渠道。</p>
       </div>
 
-      <div class="card">
+      <div class="card" v-if="ruleTab === 'templates'">
         <div class="rule-top">
           <h3>通知模板 <span class="dim small">自定义各类通知的标题/正文，{变量} 自动填充，示例数据实时预览</span></h3>
         </div>
@@ -248,7 +271,7 @@
         </div>
       </div>
 
-      <div class="card">
+      <div class="card" v-if="ruleTab === 'rules'">
         <div class="rule-top">
           <h3>告警规则</h3>
           <button class="primary mini" @click="showRuleForm = !showRuleForm">＋ 新规则</button>
@@ -567,12 +590,16 @@ async function delIncident(inc: any) {
   await loadIncidents()
 }
 
-const tab = ref<'hosts' | 'rules' | 'stats' | 'alerts' | 'delivery' | 'diagnostics'>('hosts')
+const tab = ref<'hosts' | 'rules' | 'stats' | 'alerts' | 'delivery'>('hosts')
+const ruleTab = ref<'rules' | 'maint' | 'mutes' | 'templates'>('rules')
+const notifyTab = ref<'log' | 'diag'>('log')
+const firingCount = computed(() => overview.value.reduce((s, h) => s + (Number(h.firing_alerts) || 0), 0))
 const diagnosticHours = ref(24)
 const deliveryChannel = ref<{id:number, name:string, hours:number}>()
 function openDelivery(id:number, name:string) {
   deliveryChannel.value = {id, name, hours:diagnosticHours.value}
   tab.value = 'delivery'
+  notifyTab.value = 'log'
   nextTick(() => monitorPage.value?.scrollTo({top:0}))
 }
 const queue = ref<InstanceType<typeof AlertQueue>>()

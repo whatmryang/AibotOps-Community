@@ -1,18 +1,34 @@
 <template>
   <div class="page">
-    <div class="page-head">
-      <h2>WAF 防火墙</h2>
-      <div class="head-act">
-        <span class="dim gw-hint" v-if="platform">网关心跳 · <b v-if="stats.heartbeat?.known" :class="stats.heartbeat.online===stats.heartbeat.known?'ok':'err'">{{ stats.heartbeat.online }}/{{ stats.heartbeat.known }} 在线（60 秒）</b><b v-else>暂无节点数据</b></span>
+    <div class="ws-head">
+      <div class="ws-title">
+        <h2>WAF 防火墙</h2>
+        <span class="ws-pill" v-if="platform" :class="stats.heartbeat?.known ? (stats.heartbeat.online===stats.heartbeat.known ? 'ok' : 'err') : ''">
+          <template v-if="stats.heartbeat?.known">网关 {{ stats.heartbeat.online }}/{{ stats.heartbeat.known }} 在线</template>
+          <template v-else>网关暂无节点数据</template>
+        </span>
+      </div>
+      <div class="ws-acts">
         <button class="btn primary" @click="showSite = true" v-if="isAdmin">＋接入站点</button>
       </div>
     </div>
 
     <p role="alert" class="err7" v-if="pageErr">{{ pageErr }} <button class="btn" @click="loadAll">刷新</button></p>
-    <div class="waf-tabs">
-      <button type="button" v-for="t in tabs" :aria-pressed="tab===t.key" :key="t.key" :class="{ on: tab === t.key }" @click="switchTab(t.key)">
+    <div class="ws-tabs" role="tablist" aria-label="WAF 模块">
+      <button type="button" role="tab" v-for="t in primaryTabs" :aria-selected="activeGroup===t.key" :key="t.key" :class="{ on: activeGroup === t.key }" @click="switchGroup(t.key)">
         {{ t.label }}
-        <em v-if="t.cnt !== undefined" class="cnt">{{ t.cnt }}</em>
+        <span v-if="t.cnt !== undefined" class="ws-cnt">{{ t.cnt }}</span>
+      </button>
+    </div>
+
+    <div v-if="activeGroup === 'rules_group'" class="ws-seg" role="group" aria-label="防护规则类型">
+      <button type="button" v-for="s in ruleSegs" :key="s.key" :aria-pressed="tab === s.key" :class="{ on: tab === s.key }" @click="switchTab(s.key)">
+        {{ s.label }}<span class="ws-cnt">{{ s.cnt }}</span>
+      </button>
+    </div>
+    <div v-if="activeGroup === 'access_group'" class="ws-seg" role="group" aria-label="访问与限流策略">
+      <button type="button" v-for="s in accessSegs" :key="s.key" :aria-pressed="tab === s.key" :class="{ on: tab === s.key }" @click="switchTab(s.key)">
+        {{ s.label }}<span v-if="s.cnt !== undefined" class="ws-cnt">{{ s.cnt }}</span>
       </button>
     </div>
 
@@ -346,17 +362,37 @@ const ruleForm = ref<any>({ name: '', rule_type: 'regex', pattern: '', target: '
 
 const RULE_TABS = ['basic', 'advanced', 'ip_black', 'ip_white']
 const ruleTab = computed(() => RULE_TABS.includes(tab.value) ? tab.value : '')
-const tabs = computed(() => [
-  { key: 'overview', label: '概览与站点' },
-  { key: 'cc', label: 'CC 防护' },
-  { key: 'ddos', label: 'DDoS 防护' },
+const ruleSegs = computed(() => [
   { key: 'basic', label: '基础规则', cnt: cntOf.value.basic ?? 0 },
   { key: 'advanced', label: '高级规则', cnt: cntOf.value.advanced ?? 0 },
+])
+const accessSegs = computed(() => [
   { key: 'ip_black', label: 'IP 黑名单', cnt: cntOf.value.ip_black ?? 0 },
   { key: 'ip_white', label: 'IP 白名单', cnt: cntOf.value.ip_white ?? 0 },
+  { key: 'cc', label: 'CC 频率限制' },
+  { key: 'ddos', label: 'DDoS 洪水防护' },
+])
+const primaryTabs = computed(() => [
+  { key: 'overview', label: '站点与概览' },
   { key: 'events', label: '攻击事件' },
-  { key: 'dataplane', label: '数据面' },
-].filter(t=>platform.value||t.key!=="dataplane") as any[])
+  { key: 'rules_group', label: '防护规则', cnt: (cntOf.value.basic ?? 0) + (cntOf.value.advanced ?? 0) },
+  { key: 'access_group', label: '访问与限流', cnt: (cntOf.value.ip_black ?? 0) + (cntOf.value.ip_white ?? 0) },
+  { key: 'dataplane', label: '网关数据面' },
+].filter(t => platform.value || t.key !== 'dataplane') as any[])
+const activeGroup = computed(() => {
+  if (tab.value === 'basic' || tab.value === 'advanced') return 'rules_group'
+  if (['ip_black', 'ip_white', 'cc', 'ddos'].includes(tab.value)) return 'access_group'
+  return tab.value
+})
+function switchGroup(group: string) {
+  if (group === 'rules_group') {
+    if (tab.value !== 'basic' && tab.value !== 'advanced') switchTab('basic')
+  } else if (group === 'access_group') {
+    if (!['ip_black', 'ip_white', 'cc', 'ddos'].includes(tab.value)) switchTab('ip_black')
+  } else {
+    switchTab(group)
+  }
+}
 
 const modeName = (m: string) => (({ off: '关闭', monitor: '观察', block: '拦截' }) as any)[m] || m
 const eventTime=(s:string)=>s?new Date(/Z$|[+-]\d\d:\d\d$/.test(s)?s:s+'Z').toLocaleString('zh-CN',{hour12:false,month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}):'—'

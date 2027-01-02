@@ -42,8 +42,8 @@ export default defineConfig(({ mode }) => ({
     outDir: mode === 'embed' ? 'dist-embed' : 'dist',
   },
   define: {
-    __APP_VERSION__: JSON.stringify('V1.0.7 · R34'),
-    __BUILD_DATE__: JSON.stringify('2027-01-01'),
+    __APP_VERSION__: JSON.stringify('V1.0.7 · R35'),
+    __BUILD_DATE__: JSON.stringify('2027-01-02'),
     __API_BASE__: JSON.stringify(mode === 'embed' ? 'https://yw.jyops.cn' : ''),
   },
   server: {

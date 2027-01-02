@@ -1,16 +1,24 @@
 <template>
   <div class="page">
-    <div class="top">
-      <h2>用户与权限</h2>
-      <div class="acts">
-        <button @click="matrix=!matrix">{{ matrix?'返回用户':'角色权限对比' }}</button>
-        <button v-if="!demo" class="btn primary" @click="openCreate">新建用户</button>
+    <div class="ws-head">
+      <div class="ws-title">
+        <h2>账号与权限</h2>
+        <span class="ws-pill" v-if="view==='list' && !loading">{{ total }} 人</span>
+      </div>
+      <div class="ws-acts">
+        <button v-if="!demo && view==='list'" class="btn primary" @click="openCreate">新建用户</button>
       </div>
     </div>
-    <p v-if="demo" class="dim">只读样例 · 自建实例的管理员可创建用户、调整角色、重置密码和停用账号。</p>
-    <p v-if="error" class="error" role="alert">{{error}} <button @click="load()">重试</button></p>
-    <p v-if="notice" class="grant" role="status">{{notice}}</p>
-    <div class="card matrix" v-if="matrix">
+    <div class="ws-tabs" role="tablist" aria-label="账号与权限视图">
+      <button type="button" role="tab" :class="{ on: view==='list' }" :aria-selected="view==='list'" @click="view='list'">用户列表</button>
+      <button type="button" role="tab" :class="{ on: view==='matrix' }" :aria-selected="view==='matrix'" @click="view='matrix'">角色权限对比</button>
+      <button v-if="showOrgsTab" type="button" role="tab" :class="{ on: view==='orgs' }" :aria-selected="view==='orgs'" @click="view='orgs'">租户与配额</button>
+    </div>
+    <p v-if="demo && view!=='orgs'" class="dim">只读样例 · 自建实例的管理员可创建用户、调整角色、重置密码和停用账号。</p>
+    <p v-if="error && view!=='orgs'" class="error" role="alert">{{error}} <button @click="load()">重试</button></p>
+    <p v-if="notice && view!=='orgs'" class="grant" role="status">{{notice}}</p>
+    <OrgsPage v-if="view==='orgs' && showOrgsTab" class="ws-embedded" />
+    <div class="card matrix" v-else-if="view==='matrix'">
       <div class="dim">当前内置权限 · 平台全局配置仅限平台管理员。实际操作还受组织范围和产品版本约束。</div>
       <label class="only"><input type="checkbox" v-model="diffOnly"/> 仅看所选角色的差异</label>
       <template v-if="diffOnly">
@@ -104,7 +112,8 @@
 import { ref, computed, onActivated, onDeactivated } from 'vue'
 import { featEnabled } from '../features'
 import { api } from '../api'
-import { auth,isPlatformAdmin } from '../auth'
+import { auth, isPlatformAdmin } from '../auth'
+import OrgsPage from './OrgsPage.vue'
 
 const demo=import.meta.env.MODE==='demo'
 const samples=demo?{"roles": [{"role": "admin", "label": "管理员", "perms": ["asset_manage", "cron_manage", "exec_approve", "exec_submit", "file_write", "kb_write", "monitor_manage", "report_manage", "service_manage", "settings_manage", "term_open", "user_manage", "vuln_manage", "waf_manage"]}, {"role": "operator", "label": "运维", "perms": ["asset_manage", "cron_manage", "exec_approve", "exec_submit", "file_write", "kb_write", "monitor_manage", "report_manage", "service_manage", "term_open", "vuln_manage", "waf_manage"]}, {"role": "dev", "label": "开发", "perms": ["exec_submit", "file_write", "kb_write", "term_open"]}, {"role": "viewer", "label": "只读", "perms": []}], "all_perms": ["asset_manage", "exec_submit", "exec_approve", "file_write", "term_open", "monitor_manage", "waf_manage", "cron_manage", "vuln_manage", "report_manage", "service_manage", "kb_write", "user_manage", "settings_manage"]}:null
@@ -119,7 +128,16 @@ const me=computed(()=>auth.user),platform=computed(()=>isPlatformAdmin())
 const fmt=(t:string)=>new Date(t+'Z').toLocaleString('zh-CN',{hour12:false})
 const names:Record<string,string>={asset_manage:'资产管理',exec_submit:'提交任务',exec_approve:'审批任务',file_write:'文件写入',term_open:'Web 终端',monitor_manage:'监控告警',waf_manage:'WAF 管理',cron_manage:'定时任务',vuln_manage:'漏洞处置',report_manage:'报表管理',service_manage:'服务拨测',kb_write:'知识库写入',user_manage:'用户管理',settings_manage:'系统管理'}
 const state=ref(''),role=ref(''),org=ref(''),total=ref(0),num=ref(1),loading=ref(false),error=ref('')
-const matrix=ref(false),diffOnly=ref(false),left=ref('operator'),right=ref('dev'),all=ref<string[]>([])
+const view = ref<'list' | 'matrix' | 'orgs'>('list')
+const showOrgsTab = computed(() => !demo && platform.value && featEnabled('multitenant'))
+const matrix = computed({ get: () => view.value === 'matrix', set: (v: boolean) => { view.value = v ? 'matrix' : 'list' } })
+const diffOnly=ref(false),left=ref('operator'),right=ref('dev'),all=ref<string[]>([])
+function onUsersTab(e: Event) {
+  const target = (e as CustomEvent).detail
+  if (target === 'orgs' && showOrgsTab.value) view.value = 'orgs'
+  else if (target === 'matrix') view.value = 'matrix'
+  else view.value = 'list'
+}
 const choices=computed(()=>roles.value.filter(r=>platform.value||r.role!=='admin'))
 const columns=computed(()=>roles.value.filter(r=>!diffOnly.value||[left.value,right.value].includes(r.role)))
 const perms=(r:string):string[]=>roles.value.find(x=>x.role===r)?.perms||[]
@@ -183,8 +201,8 @@ function trace(u:any){
  sessionStorage.setItem('account-audit',String(u.id))
  window.dispatchEvent(new CustomEvent('aibotops-nav',{detail:'audit'}))
 }
-onActivated(()=>load(num.value))
-onDeactivated(()=>{seq++;showCreate.value=false;pw.value=repeat.value=form.value.password=createdPw.value="";close()})
+onActivated(()=>{window.addEventListener('aibotops-users-tab',onUsersTab);load(num.value)})
+onDeactivated(()=>{window.removeEventListener('aibotops-users-tab',onUsersTab);seq++;showCreate.value=false;pw.value=repeat.value=form.value.password=createdPw.value="";close()})
 </script>
 
 <style scoped>

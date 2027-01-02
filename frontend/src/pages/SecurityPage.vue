@@ -1,43 +1,40 @@
 <template>
   <div class="page">
-    <div class="top">
-      <h2>安全中心</h2>
-      <div class="top-act">
-        <button class="mini" @click="loadAll">刷新</button>
+    <div class="ws-head">
+      <div class="ws-title">
+        <h2>安全中心</h2>
+        <span v-if="coverage" class="ws-pill" :class="coverage.ready > 0 ? 'ok' : ''">{{ '自动封禁就绪 ' + coverage.ready + ' / ' + coverage.enabled + ' 台' }}</span>
+      </div>
+      <div class="ws-acts">
+        <button @click="loadAll">刷新</button>
       </div>
     </div>
-    <div v-if="coverage" class="coverage">
-      <strong>自动封禁</strong>
-      <span>探针正常且策略开启 <b>{{ coverage.ready }} / {{ coverage.enabled }}</b> 台</span>
-      <span>未开启 {{ coverage.off }} 台</span><span>规则关闭 {{ coverage.rule_off }} 台</span>
-      <span>静默 {{ coverage.muted }} 台</span><span>离线或采样待确认 {{ coverage.stale }} 台</span>
-      <span v-if="coverage.last">最近自动处置 {{ fmt(coverage.last.at) }} · {{ banResult[coverage.last.state] || coverage.last.state }}</span>
-      <span v-else>尚无自动处置记录</span>
-      <small>按启用探针的 Linux / Windows 主机统计。仅符合 L6 或 H6 红色规则且未命中豁免条件的事件会触发处置，执行结果以封禁台账为准。</small>
-    </div>
-    <p v-else class="hint dim" role="status">{{ coverageLoading ? '正在核对自动封禁状态…' : '自动封禁状态暂不可用，请刷新后重试。' }}</p>
 
-    <!-- 总览统计 -->
-    <div class="stats" v-if="ov">
-      <button type="button" @click="pickEvents('open')" class="stat"><b>{{ ov.open }}</b><span>待处置</span></button>
-      <button type="button" @click="pickEvents('open','red')" class="stat red"><b>{{ ov.red_open }}</b><span>红色待处置</span></button>
-      <button type="button" @click="pickEvents('claimed')" class="stat"><b>{{ ov.claimed }}</b><span>已认领</span></button>
-      <div class="stat green"><b>{{ ov.handled }}</b><span>已办结/误报</span></div>
-      <div class="stat"><b>{{ ov.hosts_enabled }}</b><span>探针启用主机</span></div>
-      <div class="stat" :class="{ red: ov.hosts_error }"><b>{{ ov.hosts_error }}</b><span>探针异常主机</span></div>
-    </div>
-
-    <div class="tabs">
-      <a :class="{ on: tab === 'events' }" @click="tab = 'events'; err = ''">事件流</a>
-      <a :class="{ on: tab === 'stats' }" @click="tab = 'stats'; err = ''; loadStats()">防护大盘</a>
-      <a :class="{ on: tab === 'trace' }" @click="tab = 'trace'; err = ''">溯源</a>
-      <a :class="{ on: tab === 'hosts' }" @click="tab = 'hosts'; err = ''; loadHosts()">主机探针</a>
-      <a :class="{ on: tab === 'baselines' }" @click="tab = 'baselines'; err = ''">基线浏览</a>
-      <a :class="{ on: tab === 'ledger' }" @click="tab = 'ledger'; loadLedger()">封禁台账</a>
+    <div class="ws-tabs" role="tablist" aria-label="安全中心视图">
+      <button type="button" role="tab" :class="{ on: tab === 'events' }" :aria-selected="tab === 'events'" @click="tab = 'events'; err = ''">
+        安全事件<span v-if="ov?.open" class="ws-cnt alert">{{ ov.open }}</span>
+      </button>
+      <button type="button" role="tab" :class="{ on: tab === 'stats' }" :aria-selected="tab === 'stats'" @click="tab = 'stats'; err = ''; loadStats()">防护大盘</button>
+      <button type="button" role="tab" :class="{ on: tab === 'trace' }" :aria-selected="tab === 'trace'" @click="tab = 'trace'; err = ''">攻击溯源</button>
+      <button type="button" role="tab" :class="{ on: tab === 'hosts' }" :aria-selected="tab === 'hosts'" @click="tab = 'hosts'; err = ''; loadHosts()">主机探针</button>
+      <button type="button" role="tab" :class="{ on: tab === 'baselines' }" :aria-selected="tab === 'baselines'" @click="tab = 'baselines'; err = ''">系统基线</button>
+      <button type="button" role="tab" :class="{ on: tab === 'ledger' }" :aria-selected="tab === 'ledger'" @click="tab = 'ledger'; loadLedger()">封禁台账</button>
     </div>
 
     <!-- 事件流 -->
     <div v-show="tab === 'events'">
+      <div class="ws-strip" v-if="ov">
+        <button type="button" :aria-pressed="fStatus==='open'&&!fLevel" @click="pickEvents('open')"><span>待处置</span><b>{{ ov.open }}</b></button>
+        <button type="button" class="red" :aria-pressed="fStatus==='open'&&fLevel==='red'" @click="pickEvents('open','red')"><span>红色高危</span><b>{{ ov.red_open }}</b></button>
+        <button type="button" :aria-pressed="fStatus==='claimed'" @click="pickEvents('claimed')"><span>已认领</span><b>{{ ov.claimed }}</b></button>
+        <div class="green"><span>已办结/误报</span><b>{{ ov.handled }}</b></div>
+        <div><span>探针启用</span><b>{{ ov.hosts_enabled }}</b></div>
+        <div :class="{ red: ov.hosts_error }"><span>探针异常</span><b>{{ ov.hosts_error }}</b></div>
+      </div>
+      <details v-if="coverage" class="cov-note">
+        <summary>自动封禁策略覆盖：未开启 {{ coverage.off }} · 规则关闭 {{ coverage.rule_off }} · 静默 {{ coverage.muted }} · 待确认 {{ coverage.stale }}<span v-if="coverage.last"> · 最近 {{ fmt(coverage.last.at) }}</span></summary>
+        <p>按启用探针的 Linux / Windows 主机统计。仅符合 L6 或 H6 红色规则且未命中豁免条件的事件会触发自动处置，执行结果以封禁台账为准。</p>
+      </details>
       <div class="card filters">
         <input class="search7" v-model.trim="draftSearch" maxlength="100" placeholder="主机、对象、规则或 #编号" @keyup.enter="applySearch" />
         <button class="mini" @click="applySearch">查询</button>
@@ -642,6 +639,9 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.cov-note { margin: 0 0 12px; font-size: 12.5px; color: var(--text-dim); background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 7px 12px; }
+.cov-note summary { cursor: pointer; line-height: 1.5; }
+.cov-note p { margin: 6px 0 2px; font-size: 12px; line-height: 1.6; }
 .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
 .hint { font-size: 12px; margin-bottom: 12px; line-height: 1.7; }
 .stats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin-bottom: 12px; }
@@ -725,7 +725,10 @@ onMounted(async () => {
 .coverage small{flex:1 0 100%;font-size:12px;color:var(--text-dim);line-height:1.7}
 @media(max-width:760px){
 .stats,.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-.stat{padding:8px 2px}.stat b{font-size:18px}.stat span{white-space:nowrap}
+.stats3{grid-template-columns:repeat(2,minmax(0,1fr))}
+.stat{padding:8px 6px}.stat b{font-size:18px}.stat span{white-space:normal;overflow-wrap:anywhere;line-height:1.35;display:block}
+.bar-row{grid-template-columns:34px minmax(0,110px) 1fr 36px;gap:6px}
+.search7{min-width:0;width:100%}
 .tabs a{padding:6px 0;text-align:center;white-space:nowrap}
 .coverage{gap:6px 12px;padding:12px}.coverage strong{width:100%}
 }
@@ -736,7 +739,7 @@ button.stat:hover{border-color:var(--neon)}
 .links7>div+div{margin-top:7px;border-top:1px solid var(--control);padding-top:6px}
 .links7 button,.filters .mini{max-width:100%;white-space:normal;overflow-wrap:anywhere}
 .links7 button{margin:3px 4px}
-.search7{padding:7px;border:1px solid var(--control);background:var(--panel);color:var(--text);border-radius:6px}
+.search7{min-width:220px;padding:7px 10px;border:1px solid var(--control);background:var(--panel);color:var(--text);border-radius:6px}
 .dlg,.ev-head,.ev{overflow-wrap:anywhere}
 
 .dlg .btn.primary{color:white}

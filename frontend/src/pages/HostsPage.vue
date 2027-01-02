@@ -1,8 +1,11 @@
 <template>
   <div class="page hosts-page">
-    <div class="top">
-      <h2>主机管理</h2>
-      <div class="actions">
+    <div class="ws-head">
+      <div class="ws-title">
+        <h2>主机管理</h2>
+        <span class="ws-pill" v-if="loadState === 'ready'">共 {{ typeHosts.length }} 台</span>
+      </div>
+      <div class="ws-acts">
         <button @click="checkAll" :disabled="demo || busy || checkingBatch || checking!==null || loadState!=='ready' || !typeHosts.length"
           :title="`检测全部 ${typeHosts.length} 台${tabName}，不受筛选和勾选影响`">
           <UiIcon name="refresh" :size="15" />检测本类全部（{{ typeHosts.length }}{{ $ui("）") }}
@@ -24,15 +27,15 @@
     </div>
 
     <div class="card inventory">
-      <div class="types" role="group" aria-label="资产类型">
-        <button v-for="t in tabs" :key="t.key" :aria-pressed="tab === t.key" @click="switchTab(t.key)">
-          {{ t.label }} <span class="cnt">{{ countOf(t.key) }}</span>
-          <span v-if="statusFilter === 'offline' && offlineCount(t.key)" class="offline-count">{{ offlineCount(t.key) }} 离线</span>
+      <div class="ws-tabs hosts-ws-tabs" role="group" aria-label="资产类型">
+        <button v-for="t in tabs" :key="t.key" type="button" :class="{ on: tab === t.key }" :aria-pressed="tab === t.key" @click="switchTab(t.key)">
+          {{ t.label }} <span class="ws-cnt">{{ countOf(t.key) }}</span>
+          <span v-if="statusFilter === 'offline' && offlineCount(t.key)" class="ws-cnt alert">{{ offlineCount(t.key) }}</span>
         </button>
       </div>
 
-      <div class="stat-grid" v-if="hosts.length">
-        <button v-for="x in summary" :key="x.key" :class="x.key" :aria-pressed="(staleOnly?'stale':statusFilter)===x.key" @click="pickStatus(x.key)">
+      <div class="ws-strip hosts-ws-strip" v-if="hosts.length">
+        <button v-for="x in summary" :key="x.key" type="button" :class="x.key" :aria-pressed="(staleOnly?'stale':statusFilter)===x.key" @click="pickStatus(x.key)">
           <span>{{x.label}}</span><strong>{{x.n}}</strong>
         </button>
       </div>
@@ -731,6 +734,9 @@ button:disabled{cursor:not-allowed;opacity:.55}
 .actions button, .empty button, .mini { display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
 .actions button { padding-inline: 12px; }
 .inventory { min-width: 0; padding: 0; overflow: hidden; }
+.hosts-ws-tabs { margin: 0; padding: 0 18px; }
+.hosts-ws-strip { padding: 12px 18px 0; margin: 0; }
+@media(max-width:760px){.hosts-ws-tabs{padding:0 12px}.hosts-ws-strip{padding:10px 12px 0}}
 .load-error { display: flex; align-items: center; gap: 10px; padding: 12px 16px; color: var(--red); }
 .types { padding-inline: 16px; gap: 0 22px; border-bottom: 1px solid var(--border); }
 .types button {

@@ -23,7 +23,7 @@
             {{ g.title }}<UiIcon v-if="!query.trim()" name="down" :size="13"/>
           </div>
           <button v-for="n in g.items" :hidden="isFolded(g.title)" :key="n.key" :class="{ active: page === n.key }" :title="n.label" :aria-label="n.label" :aria-current="page === n.key ? 'page' : undefined" @click="navTo(n)">
-            <UiIcon :name="commercial[n.key]?.icon||n.key"/><span class="nav-label">{{ n.label }}</span>
+            <UiIcon :name="n.icon || commercial[n.key]?.icon || n.key"/><span class="nav-label">{{ n.label }}</span>
             <span v-if="n.key === 'jobs' && pendingJobs && !requiredTier(n.key)" class="badge">{{ pendingLabel }}</span>
           </button>
         </div>
@@ -36,19 +36,19 @@
       </div>
     </aside>
     <main>
-      <div v-if="demo" class="demo-note"><span>社区版体验 R34 · 样例数据只读</span><button @click="goSettings('edition')">版本与授权 ↗</button></div>
+      <div v-if="demo" class="demo-note"><span>社区版体验 R35 · 样例数据只读</span><button @click="goSettings('edition')">版本与授权 ↗</button></div>
       <div class="topbar">
         <button class="icon-btn desktop-icon" :title="collapsed?'展开导航':'折叠导航'" @click="collapsed=!collapsed"><UiIcon :name="collapsed?'expand':'fold'" :size="18"/></button>
         <button class="icon-btn mobile-icon" aria-label="打开菜单" @click="drawer=true"><UiIcon name="menu" :size="20"/></button>
         <div class="tabs" ref="tabs">
           <div v-for="t in openTabs" :key="t.key" :class="['tab', { on: t.key === page }]" @auxclick.middle.prevent="closeTab(t.key)">
             <button @click="page = t.key" :aria-pressed="t.key === page">
-              <UiIcon :name="commercial[t.key]?.icon||t.key" :size="15"/>{{ t.label }}
+              <UiIcon :name="t.icon || commercial[t.key]?.icon || t.key" :size="15"/>{{ t.label }}
             </button>
             <button v-if="t.key !== 'dashboard'" class="tab-x" @click="closeTab(t.key)" :aria-label="'关闭'+t.label"><UiIcon name="x" :size="13"/></button>
           </div>
         </div>
-        <button v-if="features.loaded && !requiredTier('jobs')" class="icon-btn tasks"  :title="'任务与审批'+(pendingJobs?' · '+pendingLabel+' 待审批':'')" @click="focusQueue('jobs')">
+        <button v-if="features.loaded && !requiredTier('jobs')" class="icon-btn tasks" :title="'任务与审批'+(pendingJobs?' · '+pendingLabel+' 待审批':'')" @click="focusQueue('jobs')">
           <UiIcon name="jobs" :size="20"/><span class="badge" v-if="pendingJobs">{{ pendingLabel }}</span>
         </button>
         <button v-if="canOpenSettings" class="icon-btn settings-shortcut" aria-label="打开系统设置" title="系统设置" :aria-pressed="page==='settings'" @click="openByKey('settings')">
@@ -69,11 +69,30 @@
         </div>
       </div>
       <div class="main-content" :data-page="page">
-      <div v-if="features.failed" class="boot"><button @click="fetchFeatures()">版本信息加载失败，点击重试</button></div>
-      <div v-else-if="!features.loaded" class="boot">正在核对版本权限…</div>
-      <keep-alive v-if="features.loaded">
-        <component v-if="!requiredTier(page) && (!commercial[page] || sectionEnabled(page))" v-bind="commercial[page]?{moduleKey:page}:{}" ref="activeView" :is="PAGES[page]" :key="page" @exit="exitScreen" @navigate="openByKey" @settings="goSettings" />
-      </keep-alive>
+        <div v-if="features.failed" class="boot"><button @click="fetchFeatures()">版本信息加载失败，点击重试</button></div>
+        <div v-else-if="!features.loaded" class="boot">正在核对版本权限…</div>
+        <div v-else-if="activeHubTabs.length > 1" class="ws-hub">
+          <div class="ws-hub-bar">
+            <div class="ws-tabs" role="tablist" aria-label="子模块切换">
+              <button v-for="t in activeHubTabs" :key="t.key" type="button" role="tab"
+                :class="{ on: activeSubTab === t.key }" :aria-selected="activeSubTab === t.key"
+                @click="selectSubTab(page, t.key)">
+                {{ t.label }}
+              </button>
+            </div>
+          </div>
+          <div class="ws-hub-body">
+            <div v-if="activeSubMeta?.wrap" class="ws-pad">
+              <component :is="activeSubComponent" :key="activeSubKey" v-bind="activeSubProps"
+                @navigate="openByKey" @settings="goSettings" @jobs="openByKey('jobs')" @refresh="onSubRefresh" />
+            </div>
+            <component v-else :is="activeSubComponent" :key="activeSubKey" v-bind="activeSubProps"
+              @exit="exitScreen" @navigate="openByKey" @settings="goSettings" @jobs="openByKey('jobs')" @refresh="onSubRefresh" />
+          </div>
+        </div>
+        <keep-alive v-else>
+          <component v-if="canRenderPage(page)" v-bind="commercial[page]?{moduleKey:page}:{}" ref="activeView" :is="PAGES[page]" :key="page" @exit="exitScreen" @navigate="openByKey" @settings="goSettings" />
+        </keep-alive>
       </div>
       <!-- 修改密码弹窗 -->
       <div class="pwd-mask" v-if="showPwd" @click.self="showPwd = false">
@@ -95,9 +114,9 @@
 
 <script setup lang="ts">
 import LanguageToggle from './components/LanguageToggle.vue'
-import {englishText} from './language'
+import { englishText } from './language'
 import UiIcon from './components/UiIcon.vue'
-import { watch, nextTick, ref, onMounted, onUnmounted, onBeforeUnmount, computed } from 'vue'
+import { watch, nextTick, ref, reactive, onMounted, onUnmounted, onBeforeUnmount, computed } from 'vue'
 import ChatPage from './pages/ChatPage.vue'
 import HostsPage from './pages/HostsPage.vue'
 import JobsPage from './pages/JobsPage.vue'
@@ -115,10 +134,12 @@ import BackupPage from './pages/BackupPage.vue'
 import DutyPage from './pages/DutyPage.vue'
 import DiscoveryPage from './pages/DiscoveryPage.vue'
 import ScriptsPage from './pages/ScriptsPage.vue'
-import SelfCheckPage from './pages/SelfCheckPage.vue'
 import CommercialPage from './pages/CommercialPage.vue'
+import AdvancedOps from './pages/AdvancedOps.vue'
+import ImpactOps from './pages/ImpactOps.vue'
+import RelayOps from './pages/RelayOps.vue'
+import CustomerOps from './pages/CustomerOps.vue'
 import { commercial, sectionEnabled } from './commercial'
-import DeployPage from './pages/DeployPage.vue'
 import DashboardPage from './pages/DashboardPage.vue'
 import AuditPage from './pages/AuditPage.vue'
 import TerminalPage from './pages/TerminalPage.vue'
@@ -129,14 +150,13 @@ import ServicePage from './pages/ServicePage.vue'
 import WafPage from './pages/WafPage.vue'
 import LoginPage from './pages/LoginPage.vue'
 import UsersPage from './pages/UsersPage.vue'
-import OrgsPage from './pages/OrgsPage.vue'
 import { auth, fetchMe, logout, can, isPlatformAdmin } from './auth'
 import { api } from './api'
 import { brand, fetchBrand, brandSplit } from './brand'
 import { features, fetchFeatures, requiredTier, clearFeatures } from './features'
 
 // ---- 顶栏用户菜单 + 修改密码 ----
-const demo=import.meta.env.MODE==='demo'
+const demo = import.meta.env.MODE === 'demo'
 const userMenu = ref(false)
 const showPwd = ref(false)
 const pwdBusy = ref(false)
@@ -174,11 +194,10 @@ onBeforeUnmount(() => document.removeEventListener('click', closeUserMenu))
 const brandPre = computed(() => brandSplit(brand.name)[0])
 const brandEm = computed(() => brandSplit(brand.name)[1])
 
-// 左下角版本信息：中文版本名 + 构建期注入的版本号/日期
 const appVersion = __APP_VERSION__
 const buildDate = __BUILD_DATE__
 const EDITION_NAMES: Record<string, string> = {
-  community: '社区版', pro: '专业版', enterprise: '企业版', custom:'定制版',
+  community: '社区版', pro: '专业版', enterprise: '企业版', custom: '定制版',
 }
 const editionName = computed(() =>
   EDITION_NAMES[brand.edition] || (brand.license_status === 'valid' ? brand.edition : '社区版'))
@@ -191,29 +210,135 @@ const page = ref('dashboard')
 const pendingJobs = ref(0)
 const pendingLabel = computed(() => String(pendingJobs.value))
 
-// ---- 多页签：打开的页面驻留顶栏，keep-alive 缓存组件状态 ----
+// ---- 多页签：打开的页面驻留顶栏 ----
 const PAGES: Record<string, any> = {
-  chat: ChatPage, hosts: HostsPage, monitor: MonitorPage, service: ServicePage,
-  waf: WafPage, sec: SecurityPage, term: TerminalPage, files: FilesPage, jobs: JobsPage,
-  report: ReportPage, cron: CronPage, kb: KbPage, vuln: VulnPage,
-  inspection: InspectionPage, anomaly: AnomalyPage, logwatch: LogWatchPage,
-  screen: BigScreenPage, biz: BizPage, backup: BackupPage, duty: DutyPage,
-  discovery: DiscoveryPage, scripts: ScriptsPage, selfcheck: SelfCheckPage,
-  ...Object.fromEntries(Object.keys(commercial).map(key=>[key, CommercialPage])), deploy: DeployPage, dashboard: DashboardPage, audit: AuditPage,
-  users: UsersPage, orgs: OrgsPage, settings: SettingsPage,
+  dashboard: DashboardPage,
+  hosts: HostsPage,
+  term: TerminalPage,
+  files: FilesPage,
+  backup: BackupPage,
+  monitor: MonitorPage,
+  logwatch: LogWatchPage,
+  service: ServicePage,
+  duty: DutyPage,
+  screen: BigScreenPage,
+  scripts: ScriptsPage,
+  cron: CronPage,
+  jobs: JobsPage,
+  sec: SecurityPage,
+  waf: WafPage,
+  vuln: VulnPage,
+  audit: AuditPage,
+  chat: ChatPage,
+  inspection: InspectionPage,
+  kb: KbPage,
+  cluster: CommercialPage,
+  tickets: CommercialPage,
+  report: ReportPage,
+  users: UsersPage,
+  settings: SettingsPage,
 }
-const openTabs = ref<any[]>([{ key: 'dashboard', label: '运维总览' }])
+
+type SubTabDef = {
+  key: string
+  label: string
+  comp: any
+  props?: Record<string, any>
+  wrap?: boolean
+  allowed: () => boolean
+}
+
+const subTabState = reactive<Record<string, string>>({
+  hosts: 'hosts',
+  service: 'service',
+  inspection: 'inspection',
+  tickets: 'tickets',
+})
+const subRefreshTick = ref(0)
+function onSubRefresh() { subRefreshTick.value++ }
+
+const WORKSPACES: Record<string, SubTabDef[]> = {
+  hosts: [
+    { key: 'hosts', label: '资产台账', comp: HostsPage, allowed: () => true },
+    { key: 'discovery', label: '网段发现', comp: DiscoveryPage, allowed: () => !demo && !requiredTier('discovery') },
+    { key: 'relay', label: '跨网中转', comp: RelayOps, wrap: true, allowed: () => !demo && sectionEnabled('relay') },
+    { key: 'relay_agent', label: 'Agent 升级', comp: AdvancedOps, wrap: true, props: { section: 'relay', flat: true }, allowed: () => !demo && sectionEnabled('relay') && can('asset_manage') && can('exec_submit') },
+  ],
+  service: [
+    { key: 'service', label: '服务拨测', comp: ServicePage, allowed: () => !demo && !requiredTier('service') },
+    { key: 'biz', label: '业务打点', comp: BizPage, allowed: () => !demo && !requiredTier('biz') },
+    { key: 'topology', label: '拓扑与影响', comp: ImpactOps, wrap: true, props: { section: 'impact' }, allowed: () => !demo && sectionEnabled('topology') },
+    { key: 'topology_discover', label: '连接依赖发现', comp: AdvancedOps, wrap: true, props: { section: 'impact', flat: true }, allowed: () => !demo && sectionEnabled('topology') && can('monitor_manage') },
+  ],
+  inspection: [
+    { key: 'inspection', label: '全量巡检', comp: InspectionPage, allowed: () => !demo && !requiredTier('inspection') },
+    { key: 'anomaly', label: '单机深排', comp: AnomalyPage, allowed: () => !demo && !requiredTier('anomaly') },
+    { key: 'autonomy', label: '处置复盘', comp: ImpactOps, wrap: true, props: { section: 'autonomy' }, allowed: () => !demo && sectionEnabled('autonomy') },
+    { key: 'autonomy_policy', label: '自动处置策略', comp: AdvancedOps, wrap: true, props: { section: 'autonomy', flat: true }, allowed: () => !demo && sectionEnabled('autonomy') && can('vuln_manage') && can('monitor_manage') },
+  ],
+  tickets: [
+    { key: 'tickets', label: '服务工单', comp: CustomerOps, wrap: true, props: { section: 'service' }, allowed: () => !demo && sectionEnabled('tickets') },
+    { key: 'billing', label: '客户与续费', comp: CustomerOps, wrap: true, props: { section: 'billing' }, allowed: () => !demo && sectionEnabled('billing') },
+    { key: 'orders', label: '授权订单', comp: AdvancedOps, wrap: true, props: { section: 'billing', flat: true }, allowed: () => !demo && sectionEnabled('billing') && can('settings_manage') },
+  ],
+}
+
+// 吸收的子模块路由映射：支持 `/` 搜索、站内跳转、`aibotops-nav` 深链兼容
+const SUB_ROUTE_MAP: Record<string, { parent: string; sub?: string; settings?: string; clusterTab?: number; usersTab?: string }> = {
+  discovery: { parent: 'hosts', sub: 'discovery' },
+  relay: { parent: 'hosts', sub: 'relay' },
+  relay_agent: { parent: 'hosts', sub: 'relay_agent' },
+  biz: { parent: 'service', sub: 'biz' },
+  topology: { parent: 'service', sub: 'topology' },
+  topology_discover: { parent: 'service', sub: 'topology_discover' },
+  anomaly: { parent: 'inspection', sub: 'anomaly' },
+  autonomy: { parent: 'inspection', sub: 'autonomy' },
+  autonomy_policy: { parent: 'inspection', sub: 'autonomy_policy' },
+  recovery: { parent: 'cluster', clusterTab: 4 },
+  billing: { parent: 'tickets', sub: 'billing' },
+  orders: { parent: 'tickets', sub: 'orders' },
+  orgs: { parent: 'users', usersTab: 'orgs' },
+  roles: { parent: 'users', usersTab: 'matrix' },
+  selfcheck: { parent: 'settings', settings: 'selfcheck' },
+  deploy: { parent: 'settings', settings: 'deploy' },
+  delivery: { parent: 'settings', settings: 'delivery' },
+}
+
+const activeHubTabs = computed(() => {
+  if (!features.loaded) return []
+  return (WORKSPACES[page.value] || []).filter(t => t.allowed())
+})
+const activeSubTab = computed(() => {
+  const list = activeHubTabs.value
+  if (!list.length) return ''
+  const cur = subTabState[page.value]
+  return list.some(t => t.key === cur) ? cur : list[0].key
+})
+const activeSubMeta = computed(() => activeHubTabs.value.find(t => t.key === activeSubTab.value))
+const activeSubComponent = computed(() => activeSubMeta.value?.comp)
+const activeSubProps = computed(() => activeSubMeta.value?.props || {})
+const activeSubKey = computed(() => `${activeSubTab.value}-${subRefreshTick.value}`)
+function selectSubTab(parentKey: string, subKey: string) {
+  subTabState[parentKey] = subKey
+}
+
+function canRenderPage(key: string) {
+  if (requiredTier(key)) return false
+  if (commercial[key] && !sectionEnabled(key)) return false
+  return true
+}
+
+const openTabs = ref<any[]>([{ key: 'dashboard', label: '运维总览', icon: 'dashboard' }])
 const MAX_TABS = 7
 
 function openTab(n: any) {
   const exist = openTabs.value.find(t => t.key === n.key)
   if (!exist) {
     if (openTabs.value.length >= MAX_TABS) {
-      // 超出上限：关掉最早打开的非当前、非dashboard页签
       const idx = openTabs.value.findIndex(t => t.key !== 'dashboard' && t.key !== 'term' && t.key !== page.value)
       if (idx > -1) openTabs.value.splice(idx, 1)
     }
-    openTabs.value.push({ key: n.key, label: n.label })
+    openTabs.value.push({ key: n.key, label: n.label, icon: n.icon })
   }
 }
 function closeTab(key: string) {
@@ -227,132 +352,170 @@ function closeTab(key: string) {
   }
 }
 function exitScreen() { closeTab('screen'); openByKey('monitor') }
-function openByKey(key: string) {
-  for (const g of visibleNavGroups.value) {
-    const n = g.items.find((it: any) => it.key === key)
-    if (n) { navTo(n); return }
-  }
-}
 
-// 分组导航：总览 → 安全防护 → 资源管理 → 智能运维 → 流程审计 → 系统
+// R35 领域聚合导航：社区版 18 项（7 组）；企业版平台管理员 25 项（7 组）
 const navGroups = [
   { title: '', items: [
     { key: 'dashboard', label: '运维总览' },
   ]},
-  { title: '资产与连接', items: [
-    { key: 'hosts', label: '主机管理' },
-    { key: 'discovery', label: '资产发现' },
+  { title: '资产与访问', items: [
+    { key: 'hosts', label: '资产管理' },
     { key: 'term', label: 'Web 终端', perm: 'term_open' },
-    { key: 'relay', label: '跨网运维' },
     { key: 'files', label: '文件管理' },
     { key: 'backup', label: '配置备份' },
   ]},
   { title: '监控与值班', items: [
     { key: 'monitor', label: '监控中心' },
     { key: 'logwatch', label: '日志监控' },
-    { key: 'service', label: '服务拨测' },
-    { key: 'biz', label: '业务打点' },
-    { key: 'topology', label: '业务拓扑' },
+    { key: 'service', label: '业务可观测', icon: 'observability' },
     { key: 'duty', label: '值班排班' },
     { key: 'screen', label: '监控大屏' },
   ]},
-  { title: '作业与发布', items: [
+  { title: '作业与自动化', items: [
     { key: 'scripts', label: '脚本库' },
     { key: 'cron', label: '定时任务', perm: 'cron_manage' },
     { key: 'jobs', label: '任务与审批' },
-    { key: 'deploy', label: '智能发布', perm: 'settings_manage', platformAdmin: true },
   ]},
-  { title: '安全与审计', items: [
+  { title: '安全与合规', items: [
     { key: 'sec', label: '安全中心' },
     { key: 'waf', label: 'WAF 防火墙' },
-    { key: 'vuln', label: '漏洞修复' },
+    { key: 'vuln', label: '漏洞巡检' },
     { key: 'audit', label: '审计日志' },
   ]},
   { title: '智能运维', items: [
     { key: 'chat', label: 'AI 控制台' },
-    { key: 'inspection', label: '一键巡检' },
-    { key: 'anomaly', label: '异常排查' },
-    { key: 'autonomy', label: '智能处置' },
+    { key: 'inspection', label: '巡检与诊断', icon: 'diagnose' },
     { key: 'kb', label: '知识库' },
   ]},
-  { title: '高可用与灾备', items: [
-    { key: 'cluster', label: '双机集群' },
-    { key: 'recovery', label: '异地灾备' },
-  ]},
-  { title: '客户与交付', items: [
-    { key: 'tickets', label: '客户工单' },
-    { key: 'billing', label: '客户运营' },
-    { key: 'delivery', label: '交付验收' },
-  ]},
-  { title: '系统管理', items: [
+  { title: '运营与系统', items: [
+    { key: 'cluster', label: '高可用与灾备', icon: 'cluster' },
+    { key: 'tickets', label: '客户与运营', icon: 'customer' },
     { key: 'report', label: '运维报表' },
-    { key: 'users', label: '用户与权限', perm: 'user_manage' },
-    { key: 'orgs', label: '租户管理', perm: 'user_manage', platformAdmin: true },
-    { key: 'selfcheck', label: '平台自检', perm: 'settings_manage', platformAdmin:true },
+    { key: 'users', label: '账号与权限', perm: 'user_manage' },
     { key: 'settings', label: '系统设置', perm: 'settings_manage', platformAdmin: true },
   ]},
 ]
-const folded=ref<string[]>([])
-try{
- const prefs=JSON.parse(localStorage.getItem('ops.menu.folded')||'[]')
- if(Array.isArray(prefs)) folded.value=navGroups.filter(g=>g.title&&prefs.includes(g.title)).map(g=>g.title)
-}catch{}
-function setFold(title:string,fold:boolean){
- folded.value=fold?[...new Set([...folded.value,title])]:folded.value.filter(t=>t!==title)
- try{localStorage.setItem('ops.menu.folded',JSON.stringify(folded.value))}catch{}
+
+const folded = ref<string[]>([])
+try {
+  const prefs = JSON.parse(localStorage.getItem('ops.menu.folded') || '[]')
+  if (Array.isArray(prefs)) folded.value = navGroups.filter(g => g.title && prefs.includes(g.title)).map(g => g.title)
+} catch {}
+function setFold(title: string, fold: boolean) {
+  folded.value = fold ? [...new Set([...folded.value, title])] : folded.value.filter(t => t !== title)
+  try { localStorage.setItem('ops.menu.folded', JSON.stringify(folded.value)) } catch {}
 }
-function isFolded(title:string){
- return !!title && !query.value.trim() && !(collapsed.value && !drawer.value) && folded.value.includes(title)
+function isFolded(title: string) {
+  return !!title && !query.value.trim() && !(collapsed.value && !drawer.value) && folded.value.includes(title)
 }
-function exposePage(key:string){
- const g=navGroups.find(group=>group.items.some(item=>item.key===key))
- if(g && folded.value.includes(g.title))setFold(g.title,false)
+function exposePage(key: string) {
+  const g = navGroups.find(group => group.items.some(item => item.key === key))
+  if (g && folded.value.includes(g.title)) setFold(g.title, false)
 }
-watch(page,key=>exposePage(key),{immediate:true})
-watch(()=>auth.user?.id,id=>{
+watch(page, key => exposePage(key), { immediate: true })
+watch(() => auth.user?.id, id => {
   clearFeatures()
-  if(id!=null){void fetchFeatures().then(refreshBadge);void fetchBrand(true)}
-},{immediate:true})
+  if (id != null) { void fetchFeatures().then(refreshBadge); void fetchBrand(true) }
+}, { immediate: true })
 function onLoggedIn() {
-  userMenu.value=false
-  openTabs.value = [{ key: 'dashboard', label: '运维总览' }]
+  userMenu.value = false
+  openTabs.value = [{ key: 'dashboard', label: '运维总览', icon: 'dashboard' }]
   page.value = 'dashboard'
 }
-function doLogout() { clearFeatures(); userMenu.value=false; drawer.value=false; pendingJobs.value=0; clearSearch(); logout(); openTabs.value = [{ key: 'dashboard', label: '运维总览' }]; page.value = 'dashboard' }
+function doLogout() {
+  clearFeatures(); userMenu.value = false; drawer.value = false; pendingJobs.value = 0; clearSearch(); logout()
+  openTabs.value = [{ key: 'dashboard', label: '运维总览', icon: 'dashboard' }]; page.value = 'dashboard'
+}
 
-// 按权限过滤导航（无 perm 项人人可见；有 perm 项调 can() 判断，后端仍强校验；
-// platformAdmin 项仅平台管理员可见）
 const visibleNavGroups = computed(() =>
   navGroups
-    .map(g => ({ ...g, items: g.items.filter((n: any) =>
-      features.loaded && !requiredTier(n.key) && (!commercial[n.key] || sectionEnabled(n.key)) && (demo ||
-        (n.key==='settings' && auth.user?.org_id===1 && can('monitor_manage')) ||
-        ((!n.perm || can(n.perm)) && (!n.platformAdmin || isPlatformAdmin())))) }))
+    .map(g => ({
+      ...g,
+      items: g.items.filter((n: any) =>
+        features.loaded && !requiredTier(n.key) && (!commercial[n.key] || sectionEnabled(n.key)) && (demo ||
+          (n.key === 'settings' && auth.user?.org_id === 1 && can('monitor_manage')) ||
+          ((!n.perm || can(n.perm)) && (!n.platformAdmin || isPlatformAdmin()))))
+    }))
     .filter(g => g.items.length))
 
-const canOpenSettings=computed(()=>visibleNavGroups.value.some(g=>g.items.some(n=>n.key==='settings')))
-// 搜索和标签页只保留当前版本与角色可见的入口。
-watch(visibleNavGroups, groups=>{
-  if(!features.loaded)return
-  const shown=new Set(groups.flatMap(g=>g.items.map(n=>n.key)))
-  openTabs.value=openTabs.value.filter(t=>shown.has(t.key))
-  if(!shown.has(page.value))page.value='dashboard'
+const canOpenSettings = computed(() => visibleNavGroups.value.some(g => g.items.some(n => n.key === 'settings')))
+
+watch(visibleNavGroups, groups => {
+  if (!features.loaded) return
+  const shown = new Set(groups.flatMap(g => g.items.map(n => n.key)))
+  openTabs.value = openTabs.value.filter(t => shown.has(t.key))
+  if (!shown.has(page.value)) page.value = 'dashboard'
 })
-function goSettings(panel:string){
-  openByKey('settings')
-  nextTick(()=>window.dispatchEvent(new CustomEvent('aibotops-settings',{detail:panel})))
+
+function openByKey(key: string) {
+  const mapped = SUB_ROUTE_MAP[key]
+  const targetParent = mapped ? mapped.parent : key
+  for (const g of visibleNavGroups.value) {
+    const n = g.items.find((it: any) => it.key === targetParent)
+    if (!n) continue
+    if (mapped?.sub) {
+      const subs = (WORKSPACES[targetParent] || []).filter(t => t.allowed())
+      if (subs.some(t => t.key === mapped.sub)) subTabState[targetParent] = mapped.sub
+    }
+    exposePage(n.key)
+    drawer.value = false
+    openTab(n)
+    page.value = n.key
+    if (mapped?.settings) nextTick(() => window.dispatchEvent(new CustomEvent('aibotops-settings', { detail: mapped.settings })))
+    if (mapped?.clusterTab != null) nextTick(() => window.dispatchEvent(new CustomEvent('aibotops-cluster-tab', { detail: mapped.clusterTab })))
+    if (mapped?.usersTab) nextTick(() => window.dispatchEvent(new CustomEvent('aibotops-users-tab', { detail: mapped.usersTab })))
+    return
+  }
 }
+
+function goSettings(panel: string) {
+  openByKey('settings')
+  nextTick(() => window.dispatchEvent(new CustomEvent('aibotops-settings', { detail: panel })))
+}
+
 const query = ref('')
 const collapsed = ref(false)
 const drawer = ref(false)
 const search = ref<HTMLInputElement>()
 const tabs = ref<HTMLElement>()
+
+// 每个一级菜单可搜索的关键词集合（含被归并的二级页中英文名）
+function itemSearchText(n: any, groupTitle: string): string {
+  const parts = [n.label, englishText(n.label), n.key, groupTitle, englishText(groupTitle)]
+  const subs = (WORKSPACES[n.key] || []).filter(t => t.allowed())
+  for (const s of subs) parts.push(s.label, englishText(s.label), s.key)
+  if (n.key === 'hosts') parts.push('主机管理 hosts assets')
+  if (n.key === 'service') parts.push('服务拨测 业务打点 业务拓扑 依赖发现 service biz topology impact')
+  if (n.key === 'inspection') parts.push('一键巡检 异常排查 智能处置 自动处置策略 inspection anomaly autonomy')
+  if (n.key === 'cluster') parts.push('双机集群 异地灾备 存储目标与副本 cluster recovery dr backup')
+  if (n.key === 'tickets') parts.push('客户工单 客户运营 授权订单 tickets billing orders')
+  if (n.key === 'users') {
+    parts.push('用户与权限 角色权限对比 roles matrix')
+    if (!demo && isPlatformAdmin() && !requiredTier('orgs')) parts.push('租户管理 租户与配额 orgs tenants')
+  }
+  if (n.key === 'vuln') parts.push('漏洞修复 vulnerability')
+  if (n.key === 'settings') {
+    parts.push('通知人 收件人 联系方式 告警通知 值班联系 notifications duty contacts')
+    if (demo || isPlatformAdmin()) parts.push('模型 路由 AI 服务 授权 版本 专业运维 专家运维 models license version expert support')
+    if (!demo && isPlatformAdmin()) {
+      if (!requiredTier('selfcheck')) parts.push('平台自检 selfcheck')
+      if (!requiredTier('deploy')) parts.push('智能发布 平台灰度发布 deploy canary release')
+      if (sectionEnabled('delivery')) parts.push('交付验收 交付与升级验收 delivery acceptance')
+    }
+  }
+  return parts.join(' ').toLowerCase()
+}
+
 const matches = computed(() => {
   const q = query.value.trim().toLowerCase()
-  return visibleNavGroups.value.map(g => ({ ...g, items: g.items.filter(n =>
-    (n.label + ' ' + englishText(n.label) + ' ' + englishText(g.title) + ' ' + n.key + ' ' + g.title + (n.key==='settings'?' 通知人 收件人 联系方式 告警通知 值班联系'+(demo||isPlatformAdmin()?' 模型 路由 AI 服务 授权 版本 专业运维 专家运维 models license version expert support notifications':''):'')).toLowerCase().includes(q))
-  })).filter(g => g.items.length)
+  return visibleNavGroups.value
+    .map(g => ({
+      ...g,
+      items: g.items.filter(n => !q || itemSearchText(n, g.title).includes(q)),
+    }))
+    .filter(g => g.items.length)
 })
+
 function firstMatch(e: KeyboardEvent) {
   if (!e.isComposing && matches.value[0]) navTo(matches.value[0].items[0])
 }
@@ -368,26 +531,65 @@ function shortcuts(e: KeyboardEvent) {
   else collapsed.value = false
   nextTick(() => search.value?.focus())
 }
-function revealActiveTab(){
+function revealActiveTab() {
   tabs.value?.querySelector('.on')?.scrollIntoView({ inline: 'nearest', block: 'nearest' })
 }
-onMounted(()=>window.addEventListener('resize',revealActiveTab))
-onBeforeUnmount(()=>window.removeEventListener('resize',revealActiveTab))
+onMounted(() => window.addEventListener('resize', revealActiveTab))
+onBeforeUnmount(() => window.removeEventListener('resize', revealActiveTab))
 watch(page, () => nextTick(() => {
   revealActiveTab()
   document.querySelector('.sidebar nav .active')?.scrollIntoView({ block: 'nearest' })
 }))
+
 function navTo(n: any) {
-  const searchTerm=query.value.trim()
+  const searchTerm = query.value.trim()
   exposePage(n.key)
   clearSearch()
   drawer.value = false
-  if (n.href) { window.open(n.href, '_blank'); return }   // 外链入口（如 AI 终端 → hermes dashboard）
+  if (n.href) { window.open(n.href, '_blank'); return }
   openTab(n)
   page.value = n.key
-  if(n.key==='settings' && searchTerm){
-    const section=/授权|版本/.test(searchTerm)?'edition' :/专业|专家/.test(searchTerm)?'expert':/模型|路由/.test(searchTerm)?'models':/AI|服务/i.test(searchTerm)?'gateway':/值班/.test(searchTerm)?'duty':'notify'
-    nextTick(()=>window.dispatchEvent(new CustomEvent('aibotops-settings',{detail:section})))
+  if (!searchTerm) return
+  const q = searchTerm.toLowerCase()
+  if (n.key === 'hosts') {
+    if (/发现|discovery/i.test(q)) openByKey('discovery')
+    else if (/升级|agent|rollout/i.test(q)) openByKey('relay_agent')
+    else if (/中转|跨网|relay/i.test(q)) openByKey('relay')
+  } else if (n.key === 'service') {
+    if (/依赖|dependency/i.test(q)) openByKey('topology_discover')
+    else if (/拓扑|影响|topology|impact/i.test(q)) openByKey('topology')
+    else if (/打点|biz/i.test(q)) openByKey('biz')
+    else openByKey('service')
+  } else if (n.key === 'inspection') {
+    if (/策略|policy/i.test(q)) openByKey('autonomy_policy')
+    else if (/复盘|处置|autonomy|remediation/i.test(q)) openByKey('autonomy')
+    else if (/深排|异常|anomaly|diagnosis/i.test(q)) openByKey('anomaly')
+    else openByKey('inspection')
+  } else if (n.key === 'cluster') {
+    if (/异地|灾备|存储|副本|recovery|dr|storage/i.test(q)) {
+      nextTick(() => window.dispatchEvent(new CustomEvent('aibotops-cluster-tab', { detail: 4 })))
+    }
+  } else if (n.key === 'tickets') {
+    if (/订单|order/i.test(q)) openByKey('orders')
+    else if (/客户|续费|运营|billing|renewal/i.test(q)) openByKey('billing')
+    else openByKey('tickets')
+  } else if (n.key === 'users') {
+    if (/租户|配额|org|tenant/i.test(q)) {
+      nextTick(() => window.dispatchEvent(new CustomEvent('aibotops-users-tab', { detail: 'orgs' })))
+    } else if (/角色|权限对比|矩阵|role|matrix/i.test(q)) {
+      nextTick(() => window.dispatchEvent(new CustomEvent('aibotops-users-tab', { detail: 'matrix' })))
+    }
+  } else if (n.key === 'settings') {
+    const section = /交付|验收|delivery|acceptance/i.test(q) ? 'delivery'
+      : /发布|灰度|deploy|canary/i.test(q) ? 'deploy'
+      : /自检|selfcheck/i.test(q) ? 'selfcheck'
+      : /授权|版本|license|version/i.test(q) ? 'edition'
+      : /专业|专家|expert/i.test(q) ? 'expert'
+      : /模型|路由|model/i.test(q) ? 'models'
+      : /AI|服务|gateway/i.test(q) ? 'gateway'
+      : /值班|duty/i.test(q) ? 'duty'
+      : 'notify'
+    nextTick(() => window.dispatchEvent(new CustomEvent('aibotops-settings', { detail: section })))
   }
 }
 
@@ -421,7 +623,9 @@ function onNavEvent(e: CustomEvent | Event) {
   if (typeof e.detail === 'string') openByKey(e.detail)
   else if (e.detail?.queue) focusQueue(e.detail.queue)
 }
-onUnmounted(() => { clearInterval(badgeTimer); window.removeEventListener('aibotops-nav', onNavEvent)
+onUnmounted(() => {
+  clearInterval(badgeTimer)
+  window.removeEventListener('aibotops-nav', onNavEvent)
   window.removeEventListener('aibotops-jobs-updated', refreshBadge)
   window.removeEventListener('keydown', shortcuts)
 })
@@ -436,19 +640,19 @@ onUnmounted(() => { clearInterval(badgeTimer); window.removeEventListener('aibot
 .layout{height:100%;display:flex;--nav:#12223d;--muted:#93a9c9}
 .sidebar{width:218px;display:flex;flex-direction:column;flex:none;background:var(--nav);color:#d7e3f6}
 .sidebar button,.topbar button{display:inline-flex;align-items:center;justify-content:center;background:none;color:inherit;border:0;padding:0;box-shadow:none;font-size:inherit;border-radius:6px}
-.logo{flex:none;height:72px;padding:0 21px;display:flex;align-items:center;gap:10px}
-.logo-img{width:35px;height:35px;filter:brightness(1.55) saturate(.75)}
+.logo{flex:none;height:66px;padding:0 20px;display:flex;align-items:center;gap:10px}
+.logo-img{width:34px;height:34px;filter:brightness(1.55) saturate(.75)}
 .logo-icon{font-size:24px}
 .logo-text{font:bold 21px/1.2 "Segoe UI",sans-serif;color:#fff;letter-spacing:-.45px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .logo-text em{font-style:normal;color:#8dbaff}
-.finder{margin:0 15px 12px;border:1px solid #354865;background:#1b2e4c;color:#a9bbd5;border-radius:7px;display:flex;align-items:center;gap:8px;padding:0 10px}
+.finder{margin:0 14px 10px;border:1px solid #354865;background:#1b2e4c;color:#a9bbd5;border-radius:7px;display:flex;align-items:center;gap:8px;padding:0 10px}
 .finder:focus-within{border-color:#7da9fe}
-.finder input{padding:0;height:34px;min-width:0;flex:1;border:0;outline:none;background:none;color:white;box-shadow:none}
+.finder input{padding:0;height:33px;min-width:0;flex:1;border:0;outline:none;background:none;color:white;box-shadow:none}
 .finder input::placeholder{color:#b0c1d9}
 .finder kbd{border:1px solid #506585;border-radius:4px;padding:1px 5px;font-size:11px;cursor:pointer}
-nav{flex:1;min-height:0;overflow:auto;padding:0 11px 12px;scrollbar-width:thin;scrollbar-color:#3b4e6a transparent}
-.nav-title{font-size:11px;font-weight:500;letter-spacing:.6px;color:var(--muted);padding:18px 13px 7px}
-nav button{justify-content:flex-start!important;display:flex!important;gap:12px;font-size:13.5px!important;width:100%;height:37px;padding:0 13px!important;margin:2px 0}
+nav{flex:1;min-height:0;overflow:auto;padding:0 10px 12px;scrollbar-width:thin;scrollbar-color:#3b4e6a transparent}
+.nav-title{font-size:11px;font-weight:500;letter-spacing:.5px;color:var(--muted);padding:14px 12px 5px}
+nav button{justify-content:flex-start!important;display:flex!important;gap:11px;font-size:13.5px!important;width:100%;height:34px;padding:0 12px!important;margin:1.5px 0}
 nav button svg{color:#a4b8d8}
 nav button:hover,.sidebar .mobile-icon:hover{background:#213758;color:#fff}
 nav button.active{background:#285ed5;color:#fff;font-weight:600}
@@ -456,25 +660,25 @@ nav button.active svg{color:inherit}
 .no-match{color:#afc0dc;padding:16px 12px;font-size:13px}
 .badge,.pro-badge{margin-left:auto;border-radius:4px;font-size:10px;line-height:17px;font-weight:600;padding:0 5px;min-width:17px;text-align:center;background:#405576;color:#d5e4ff}
 .badge{border-radius:13px;background:#ffd398;color:#704000}
-.ver{flex:none;font-size:12px;border-top:1px solid #273b5b;color:#c5d5ea;padding:14px 23px;line-height:1.8}
+.ver{flex:none;font-size:12px;border-top:1px solid #273b5b;color:#c5d5ea;padding:12px 20px;line-height:1.7}
 .ver small,.ver div span{color:#92a9ca;font-size:11.5px}
 .exp-warn{display:block;color:#ffce85}
 main{flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden}
 .main-content{flex:1;min-height:0;overflow:hidden;position:relative}
-.topbar{display:flex;align-items:center;padding:0 22px 0 16px;gap:14px;height:56px;flex:none;background:var(--panel);border-bottom:1px solid var(--border)}
-.tabs{display:flex;align-items:stretch;flex:1;min-width:0;height:100%;overflow:auto;scrollbar-width:thin;gap:6px}
-.tab{display:flex;align-items:stretch;position:relative;white-space:nowrap;color:var(--text-dim);font-size:13.5px}
-.tab button{gap:8px;padding:0 11px}
-.tab .tab-x{align-self:center;width:22px;height:24px;padding:0;margin-left:-6px;margin-right:3px}
+.topbar{display:flex;align-items:center;padding:0 22px 0 16px;gap:12px;height:52px;flex:none;background:var(--panel);border-bottom:1px solid var(--border)}
+.tabs{display:flex;align-items:stretch;flex:1;min-width:0;height:100%;overflow:auto;scrollbar-width:thin;gap:4px}
+.tab{display:flex;align-items:stretch;position:relative;white-space:nowrap;color:var(--text-dim);font-size:13px}
+.tab button{gap:7px;padding:0 10px}
+.tab .tab-x{align-self:center;width:22px;height:24px;padding:0;margin-left:-5px;margin-right:2px}
 .tab:hover{background:#f7f9fc}
 .tab.on{color:var(--neon);font-weight:600}
-.tab.on:after{content:"";height:3px;background:var(--neon);inset:auto 4px 0;position:absolute;border-radius:4px 4px 0 0}
+.tab.on:after{content:"";height:2px;background:var(--neon);inset:auto 4px 0;position:absolute;border-radius:2px 2px 0 0}
 .topbar .icon-btn{height:34px;width:34px;flex:none;color:var(--text-dim);position:relative}
 .icon-btn:hover,.tab .tab-x:hover,.tb-menu button:hover,.account:hover{background:#eaf0fb;color:var(--neon)}
 .tasks .badge{position:absolute;top:-1px;right:-3px;background:#cb413b;color:white;line-height:16px}
-.tb-user{position:relative;padding-left:16px;border-left:1px solid var(--border)}
-.account{gap:9px;padding-right:6px!important}
-.tb-avatar{display:grid;place-items:center;background:#e3edff;border-radius:50%;color:#214ca8;font-weight:600;min-width:31px;height:31px}
+.tb-user{position:relative;padding-left:14px;border-left:1px solid var(--border)}
+.account{gap:8px;padding-right:6px!important}
+.tb-avatar{display:grid;place-items:center;background:#e3edff;border-radius:50%;color:#214ca8;font-weight:600;min-width:30px;height:30px}
 .tb-name{max-width:130px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
 .tb-menu{position:absolute;right:0;top:calc(100% + 10px);z-index:300;width:202px;border-radius:10px;background:white;box-shadow:0 12px 38px #18376e20;border:1px solid var(--border);padding:6px}
 .tb-menu div{padding:10px;font-size:12px;color:var(--text-dim);border-bottom:1px solid var(--border);overflow-wrap:anywhere}
@@ -506,11 +710,11 @@ nav button{height:42px}
 }
 
 .sidebar nav button[hidden]{display:none!important}
-.sidebar .nav-title{display:flex;align-items:center;justify-content:space-between;margin:9px 2px 3px;padding:4px 11px;min-height:24px;letter-spacing:.4px;font-size:12px;font-weight:500;color:#9cb1d1}
+.sidebar .nav-title{display:flex;align-items:center;justify-content:space-between;margin:8px 2px 3px;padding:4px 10px;min-height:24px;letter-spacing:.4px;font-size:11.5px;font-weight:500;color:#9cb1d1}
 .sidebar .nav-title[role=button]{cursor:pointer;border-radius:5px}
 .sidebar .nav-title[role=button]:hover,.sidebar .nav-title:focus-visible{color:white;background:#1d3556}
 .sidebar .nav-title[aria-expanded=false] svg{transform:rotate(-90deg)}
-.sidebar nav button{height:36px;gap:11px;border-radius:7px;color:#dae4f6}
+.sidebar nav button{height:34px;gap:11px;border-radius:7px;color:#dae4f6}
 .sidebar nav button.active{background:#244b83;box-shadow:inset 3px 0 #72bcff;color:#fff}
 .sidebar nav button.active svg{color:#98d3ff}
 .sidebar nav{scrollbar-color:#375276 transparent;scrollbar-width:thin}
