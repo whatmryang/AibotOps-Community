@@ -1,15 +1,15 @@
-# AibotOps Editions & Feature Matrix (R62 / V1.8.0)
+# AibotOps Editions & Feature Matrix (R65 / V1.9.0)
 
 [Back to Community](README.en.md) · [简体中文](VERSIONS.md) · [Setup Guide](docs/GUIDE.en.md) · [Live Demo](https://ops.jyops.cn/) · [Website](https://www.jyops.cn/en/products.html#aibotops)
 
 ## How to Choose
 
 - **Community (this repo)**: Free forever, up to **30 assets**, **18 modules across 7 groups** including bilingual UI (`中文` / `EN`), 4-role RBAC, live dashboard, on-call schedule, log monitoring, remote file manager, script library, scheduled tasks, knowledge base, config backups (no software quota on self-provided storage), 8-tab WAF management, multi-endpoint/local keyless AI routing, and expert support quotes.
-- **Professional**: Up to **100 assets** (CNY 1,980/year). Adds JyRelay cross-network jobs, native Windows/database/network inspections, service checks, business metrics, fleet inspections, anomaly analysis, vulnerability remediation, staged deployments, full batch job approvals, PDF reports, self-check, terminal replay, and the **24 R39–R62 commercial workbenches** (network config drift detection, on-call incident lifecycle & redacted handoff, SSL/TLS cert inventory & SLO error budgets, change orders & freeze governance, capacity forecasting & warranty ledger, and multi-host site/proxy orchestration with Baota/1Panel adoption).
+- **Professional**: Up to **100 assets** (CNY 1,980/year). Adds JyRelay cross-network jobs, native Windows/database/network inspections, service checks, business metrics, fleet inspections, anomaly analysis, vulnerability remediation, staged deployments, full batch job approvals, PDF reports, self-check, terminal replay, and the **27 R39–R65 commercial workbenches** (network config drift detection, on-call incident lifecycle & redacted handoff, SSL/TLS cert inventory & SLO error budgets, change orders & freeze governance, capacity forecasting & warranty ledger, and multi-host site/proxy orchestration with Baota/1Panel adoption).
 - **Enterprise**: Up to **500 assets** (CNY 4,980/year). Adds multi-tenant isolation, per-organization AI token quotas, authorized subnet discovery, custom branding, and priority expert support response.
 - **Custom**: Unlimited assets; scope, integrations, and support defined by contract.
 
-These 77 entries match `plans.json` in R62 (V1.8.0). A dash (`—`) means the feature is not included. This repository contains only Community Edition source code.
+These 80 entries match `plans.json` in R65 (V1.9.0). A dash (`—`) means the feature is not included. This repository contains only Community Edition source code.
 
 | Edition | Registered Assets | Software | Expert Support |
 | --- | --- | --- | --- |
@@ -60,6 +60,7 @@ Each separately registered server, database instance, or network device counts a
 | **Privileged accounts, SSH key fingerprints & port baseline governance** | — | authorized_keys fingerprint ledger, cross-host shared-key detection & public port drift governance | authorized_keys fingerprint ledger, cross-host shared-key detection & public port drift governance |
 | **Software supply-chain SBOM & zero-day exposure triage** | — | Cross-host package ledger, active vs dormant exposure triage & submission-ready reply export | Cross-host package ledger, active vs dormant exposure triage & submission-ready reply export |
 | **Web file integrity monitoring (FIM) & hijack triage** | — | Baseline hash diffing, hidden-link/obfuscated JS detection & defanged reply export | Baseline hash diffing, hidden-link/obfuscated JS detection & defanged reply export |
+| **Credential lifecycle & rotation governance** | — | Zero-plaintext fingerprint ledger, offboarded/overdue blast-radius checks & freeze-gated dual-active rotation | Zero-plaintext fingerprint ledger, offboarded/overdue blast-radius checks & freeze-gated dual-active rotation |
 
 ## Monitoring & Alerts
 
@@ -106,6 +107,7 @@ Each separately registered server, database instance, or network device counts a
 | **Batch dead-man switches & host crontab jitter governance** | — | Heartbeat SLA alerts, redacted crontab adoption & top-of-hour burst staggering | Heartbeat SLA alerts, redacted crontab adoption & top-of-hour burst staggering |
 | **Business continuity & DR failover drills (RTO/RPO)** | — | Multi-scenario DR runplans, freeze-gated failovers, RTO/RPO checks & redacted certificates | Multi-scenario DR runplans, freeze-gated failovers, RTO/RPO checks & redacted certificates |
 | **Zero-standing-privilege (JIT) access & post-use audit** | — | Time-limited one-time tokens (SHA-256 hashed), SoD approval guard, auto-expiry & review vouchers | Time-limited one-time tokens (SHA-256 hashed), SoD approval guard, auto-expiry & review vouchers |
+| **Golden config templates & parameter drift governance** | — | sysctl/SSH/Nginx baseline checks, secret masking & pre-approval remediation previews | sysctl/SSH/Nginx baseline checks, secret masking & pre-approval remediation previews |
 
 ## Audit, Collaboration & Delivery
 
@@ -123,6 +125,7 @@ Each separately registered server, database instance, or network device counts a
 | **Customer SLA reconciliation & acceptance reports** | — | 6-clause SLA contract scoring, workload ledger & redacted sign-off export | 6-clause SLA contract scoring, workload ledger & redacted sign-off export |
 | **Blameless postmortems (COE) & CAPA closure** | — | TTD/TTR timelines, 5-Whys analysis, P1 closure gates & publish to KB | TTD/TTR timelines, 5-Whys analysis, P1 closure gates & publish to KB |
 | **Cloud & hybrid FinOps cost & idle governance** | — | Infra + AI token spend, zombie/oversized rightsizing & annualized ROI report | Infra + AI token spend, zombie/oversized rightsizing & annualized ROI report |
+| **Tamper-evident audit hash chain & log stream continuity** | — | Silent-drop & 180-day retention monitoring, SHA-256 seal verification & MLPS reply export | Silent-drop & 180-day retention monitoring, SHA-256 seal verification & MLPS reply export |
 
 ## Licensing & Migration
 

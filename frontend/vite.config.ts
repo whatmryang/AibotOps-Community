@@ -27,7 +27,7 @@ export default defineConfig(({ mode }) => ({
         if (id.endsWith('/pages/ChatPage.vue')) return code.replace(/async function loadShop\(\)[\s\S]*?(?=const mode=ref)/, '').replace('loadQuota();loadShop();loadSessions()','loadQuota();loadSessions()')
       },
       resolveId(source: string) {
-        if (/\/(ServicePage|BizPage|DiscoveryPage|InspectionPage|AnomalyPage|VulnPage|DeployPage|JobsPage|ReportPage|OrgsPage|SelfCheckPage|CommercialPage|AdvancedOps|ImpactOps|CustomerOps|RelayOps|ClusterPage|DeliveryPage|NetConfigPage|IncidentOpsPage|CertSloPage|ChangeWindowPage|CapacityLifecyclePage|SiteOpsPage|DbBackupPage|ContainerOpsPage|ComplianceOpsPage|RunbookOpsPage|DbPerfOpsPage|MiddlewareOpsPage|AccessGovernancePage|LogAnalyticsPage|SlaAcceptPage|BatchJobOpsPage|K8sOpsPage|PostmortemOpsPage|SbomOpsPage|FinopsOpsPage|DrDrillOpsPage|WebIntegrityPage|AlertNoiseOpsPage|JitPrivilegePage|RecoveryOps|RemediationPanel|PairPanel|TimelinePanel|ArchivePanel)\.vue$/.test(source)) return '\0edition-unavailable'
+        if (/\/(ServicePage|BizPage|DiscoveryPage|InspectionPage|AnomalyPage|VulnPage|DeployPage|JobsPage|ReportPage|OrgsPage|SelfCheckPage|CommercialPage|AdvancedOps|ImpactOps|CustomerOps|RelayOps|ClusterPage|DeliveryPage|NetConfigPage|IncidentOpsPage|CertSloPage|ChangeWindowPage|CapacityLifecyclePage|SiteOpsPage|DbBackupPage|ContainerOpsPage|ComplianceOpsPage|RunbookOpsPage|DbPerfOpsPage|MiddlewareOpsPage|AccessGovernancePage|LogAnalyticsPage|SlaAcceptPage|BatchJobOpsPage|K8sOpsPage|PostmortemOpsPage|SbomOpsPage|FinopsOpsPage|DrDrillOpsPage|WebIntegrityPage|AlertNoiseOpsPage|JitPrivilegePage|ConfigDriftOpsPage|AuditChainOpsPage|CredRotationOpsPage|RecoveryOps|RemediationPanel|PairPanel|TimelinePanel|ArchivePanel)\.vue$/.test(source)) return '\0edition-unavailable'
       },
       load(id: string) { if (id === '\0edition-unavailable') return 'export default {render:()=>null}' }
     }] : []), localize(), vue()
@@ -42,7 +42,7 @@ export default defineConfig(({ mode }) => ({
     outDir: mode === 'embed' ? 'dist-embed' : 'dist',
   },
   define: {
-    __APP_VERSION__: JSON.stringify('V1.8.0 · R62'),
+    __APP_VERSION__: JSON.stringify('V1.9.0 · R65'),
     __BUILD_DATE__: JSON.stringify('2027-01-02'),
     __API_BASE__: JSON.stringify(mode === 'embed' ? 'https://yw.jyops.cn' : ''),
   },

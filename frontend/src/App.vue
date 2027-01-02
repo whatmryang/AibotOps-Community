@@ -36,7 +36,7 @@
       </div>
     </aside>
     <main>
-      <div v-if="demo" class="demo-note"><span>社区版体验 R62 · 样例数据只读</span><button @click="goSettings('edition')">版本与授权 ↗</button></div>
+      <div v-if="demo" class="demo-note"><span>社区版体验 R65 · 样例数据只读</span><button @click="goSettings('edition')">版本与授权 ↗</button></div>
       <div class="topbar">
         <button class="icon-btn desktop-icon" :title="collapsed?'展开导航':'折叠导航'" @click="collapsed=!collapsed"><UiIcon :name="collapsed?'expand':'fold'" :size="18"/></button>
         <button class="icon-btn mobile-icon" aria-label="打开菜单" @click="drawer=true"><UiIcon name="menu" :size="20"/></button>
@@ -157,6 +157,9 @@ import DrDrillOpsPage from './pages/DrDrillOpsPage.vue'
 import WebIntegrityPage from './pages/WebIntegrityPage.vue'
 import AlertNoiseOpsPage from './pages/AlertNoiseOpsPage.vue'
 import JitPrivilegePage from './pages/JitPrivilegePage.vue'
+import ConfigDriftOpsPage from './pages/ConfigDriftOpsPage.vue'
+import AuditChainOpsPage from './pages/AuditChainOpsPage.vue'
+import CredRotationOpsPage from './pages/CredRotationOpsPage.vue'
 import DiscoveryPage from './pages/DiscoveryPage.vue'
 import ScriptsPage from './pages/ScriptsPage.vue'
 import CommercialPage from './pages/CommercialPage.vue'
@@ -333,6 +336,7 @@ const WORKSPACES: Record<string, SubTabDef[]> = {
   scripts: [
     { key: 'scripts', label: '单步脚本库', comp: ScriptsPage, allowed: () => true },
     { key: 'runbook_ops', label: 'SOP 运维剧本', comp: RunbookOpsPage, wrap: true, allowed: () => !demo && sectionEnabled('runbook_ops') },
+    { key: 'config_drift_ops', label: '配置模板与漂移治理', comp: ConfigDriftOpsPage, wrap: true, allowed: () => !demo && sectionEnabled('config_drift_ops') },
   ],
   cron: [
     { key: 'cron', label: '平台定时任务', comp: CronPage, allowed: () => true },
@@ -350,12 +354,14 @@ const WORKSPACES: Record<string, SubTabDef[]> = {
   logwatch: [
     { key: 'logwatch', label: '实时关键词盯防', comp: LogWatchPage, allowed: () => true },
     { key: 'log_analytics', label: '日志聚类与隐私巡检', comp: LogAnalyticsPage, wrap: true, allowed: () => !demo && sectionEnabled('log_analytics') },
+    { key: 'audit_chain_ops', label: '日志存证与断流治理', comp: AuditChainOpsPage, wrap: true, allowed: () => !demo && sectionEnabled('audit_chain_ops') },
   ],
   vuln: [
     { key: 'vuln', label: '漏洞扫描与修复', comp: VulnPage, allowed: () => !demo && !requiredTier('vuln') },
     { key: 'compliance_ops', label: '等保与基线合规', comp: ComplianceOpsPage, wrap: true, allowed: () => !demo && sectionEnabled('compliance_ops') },
     { key: 'access_gov', label: '特权账号与端口基线', comp: AccessGovernancePage, wrap: true, allowed: () => !demo && sectionEnabled('access_gov') },
     { key: 'sbom_ops', label: '供应链与组件台账', comp: SbomOpsPage, wrap: true, allowed: () => !demo && sectionEnabled('sbom_ops') },
+    { key: 'cred_rotation_ops', label: '凭据轮换与到期治理', comp: CredRotationOpsPage, wrap: true, allowed: () => !demo && sectionEnabled('cred_rotation_ops') },
   ],
   report: [
     { key: 'report', label: '日常与月度报表', comp: ReportPage, allowed: () => !demo && !requiredTier('report') },
@@ -400,6 +406,9 @@ const SUB_ROUTE_MAP: Record<string, { parent: string; sub?: string; settings?: s
   fim_ops: { parent: 'files', sub: 'fim_ops' },
   alert_noise_ops: { parent: 'duty', sub: 'alert_noise_ops' },
   jit_ops: { parent: 'jobs', sub: 'jit_ops' },
+  config_drift_ops: { parent: 'scripts', sub: 'config_drift_ops' },
+  audit_chain_ops: { parent: 'logwatch', sub: 'audit_chain_ops' },
+  cred_rotation_ops: { parent: 'vuln', sub: 'cred_rotation_ops' },
   incident_ops: { parent: 'duty', sub: 'incident_ops' },
   cert_slo: { parent: 'service', sub: 'cert_slo' },
   change_ops: { parent: 'jobs', sub: 'change_ops' },
@@ -606,7 +615,7 @@ function itemSearchText(n: any, groupTitle: string): string {
   if (n.key === 'backup') parts.push('主机文件快照 数据库备份 热备 rpo rto 沙箱演练 容灾 切换 韧性演练 网络设备配置 漂移检测 config backup db mysql pg redis dameng drill dr failover network switch router vrp comware ios')
   if (n.key === 'duty') parts.push('值班排班 事件闭环 交接 值班交接 影响面 告警归并 告警降噪 风暴抑制 级联抑制 防抖 升级路由 incident handoff blast radius duty noise storm')
   if (n.key === 'service') parts.push('服务拨测 证书 到期 ssl tls slo 错误预算 可用性预算 中间件 消息队列 rabbitmq kafka tomcat jvm elasticsearch redis 业务打点 业务拓扑 依赖发现 service cert budget middleware mq biz topology impact')
-  if (n.key === 'scripts') parts.push('脚本库 单步脚本 sop 运维剧本 编排 预检 runbook playbook')
+  if (n.key === 'scripts') parts.push('脚本库 单步脚本 sop 运维剧本 编排 预检 黄金配置 模板 漂移 sysctl sshd nginx runbook playbook drift golden')
   if (n.key === 'cron') parts.push('定时任务 批处理 死人开关 心跳 sla crontab 错峰 洪峰 收编 batch heartbeat jitter')
   if (n.key === 'kb') parts.push('知识库 经验卡 故障复盘 coe capa 5-whys 整改 闭环 postmortem')
   if (n.key === 'jobs') parts.push('任务与审批 任务审批队列 变更单 封网 冻结 变更窗口 零常驻 特权 jit 临时提权 吊销 change freeze window approval privilege')
@@ -617,8 +626,8 @@ function itemSearchText(n: any, groupTitle: string): string {
     parts.push('账号与权限 账户与权限 用户与权限 用户管理 角色权限对比 角色权限矩阵 roles matrix users iam')
     if (!demo && isPlatformAdmin() && !requiredTier('orgs')) parts.push('租户管理 租户与配额 orgs tenants')
   }
-  if (n.key === 'vuln') parts.push('漏洞修复 等保 基线 合规 密评 豁免 测评答复 特权账号 ssh 公钥 指纹 监听端口 白名单 供应链 sbom cve 零日 组件 eol vulnerability compliance mlps cis tls access governance ssh key sudo port')
-  if (n.key === 'logwatch') parts.push('日志监控 关键词 盯防 日志聚类 模板 异常 隐私 泄露 脱敏 logwatch cluster drain pii secret')
+  if (n.key === 'vuln') parts.push('漏洞修复 等保 基线 合规 密评 豁免 测评答复 特权账号 ssh 公钥 指纹 监听端口 白名单 供应链 sbom cve 零日 组件 eol 凭据 轮换 密钥 ak sk 到期 credential rotation secret vulnerability compliance mlps cis tls access governance ssh key sudo port')
+  if (n.key === 'logwatch') parts.push('日志监控 关键词 盯防 日志聚类 模板 异常 隐私 泄露 脱敏 日志存证 哈希链 断流 留存 180 logwatch cluster drain pii secret audit chain seal')
   if (n.key === 'report') parts.push('运维报表 日报 周报 月报 sla 履约 交付 验收 契约 签字 finops 成本 预算 降本 闲置 roi report acceptance contract cost')
   if (n.key === 'settings') {
     parts.push('通知人 收件人 联系方式 告警通知 值班联系 审批通知 数据保留 用量统计 webhook approval retention usage notifications duty contacts')
@@ -694,12 +703,14 @@ function navTo(n: any) {
     else if (/网络|交换机|路由器|漂移|net.?config|vrp|comware|ios/i.test(q)) openByKey('net_config')
     else openByKey('backup')
   } else if (n.key === 'vuln') {
-    if (/供应链|sbom|组件|cve|零日|eol/i.test(q)) openByKey('sbom_ops')
+    if (/凭据|轮换|密钥|ak|sk|到期|credential|rotation|secret/i.test(q)) openByKey('cred_rotation_ops')
+    else if (/供应链|sbom|组件|cve|零日|eol/i.test(q)) openByKey('sbom_ops')
     else if (/特权|公钥|指纹|端口|sudo|ssh|access|port/i.test(q)) openByKey('access_gov')
     else if (/等保|基线|合规|密评|豁免|答复|compliance|mlps|cis/i.test(q)) openByKey('compliance_ops')
     else openByKey('vuln')
   } else if (n.key === 'logwatch') {
-    if (/聚类|隐私|泄露|脱敏|模板|cluster|drain|pii/i.test(q)) openByKey('log_analytics')
+    if (/存证|哈希链|防篡改|断流|留存|180|audit.?chain|seal/i.test(q)) openByKey('audit_chain_ops')
+    else if (/聚类|隐私|泄露|脱敏|模板|cluster|drain|pii/i.test(q)) openByKey('log_analytics')
     else openByKey('logwatch')
   } else if (n.key === 'report') {
     if (/finops|成本|预算|降本|闲置|roi|cost/i.test(q)) openByKey('finops_ops')
@@ -717,7 +728,8 @@ function navTo(n: any) {
     else if (/打点|biz/i.test(q)) openByKey('biz')
     else openByKey('service')
   } else if (n.key === 'scripts') {
-    if (/sop|剧本|编排|runbook|playbook/i.test(q)) openByKey('runbook_ops')
+    if (/漂移|黄金|配置模板|sysctl|sshd|drift|golden/i.test(q)) openByKey('config_drift_ops')
+    else if (/sop|剧本|编排|runbook|playbook/i.test(q)) openByKey('runbook_ops')
     else openByKey('scripts')
   } else if (n.key === 'cron') {
     if (/批处理|死人开关|心跳|错峰|洪峰|crontab|batch|heartbeat|jitter/i.test(q)) openByKey('batch_ops')

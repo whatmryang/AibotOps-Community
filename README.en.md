@@ -2,15 +2,15 @@
 
 **Unified console, instant Chinese/English switching, and 18 production-ready modules.**
 
-Built by [JYOps (Jinyuan Network)](https://www.jyops.cn/en/) from over a decade of infrastructure operations and security practice, **AibotOps** moved to a unified console architecture in **V1.0.7 (R34)** and is now synced to **V1.8.0 (R62)**—one UI, strict open-core separation (all closed-source commercial modules physically stripped from this repository), **18 enabled modules across 7 navigation groups**, **4-role RBAC**, **Chinese/English bilingual UI**, and **30 free assets forever**.
+Built by [JYOps (Jinyuan Network)](https://www.jyops.cn/en/) from over a decade of infrastructure operations and security practice, **AibotOps** moved to a unified console architecture in **V1.0.7 (R34)** and is now synced to **V1.9.0 (R65)**—one UI, strict open-core separation (all closed-source commercial modules physically stripped from this repository), **18 enabled modules across 7 navigation groups**, **4-role RBAC**, **Chinese/English bilingual UI**, and **30 free assets forever**.
 
 [简体中文](README.md) · [Live Demo](https://ops.jyops.cn/) · [Docker Quick Start](#docker-quick-start) · [18 Community Modules](#community-edition-modules) · [Screenshots](#r34-community-screenshots) · [Edition Matrix](VERSIONS.en.md) · [Setup Guide](docs/GUIDE.en.md) · [Website](https://www.jyops.cn/en/products.html#aibotops)
 
 ---
 
-## What's New in V1.8.0 (R62)
+## What's New in V1.9.0 (R65)
 
-- **Unified Console Architecture**: Shares the same navigation, design system, and safety pipeline as Professional and Enterprise. Commercial-only backend and frontend source files (including the 18 R39–R62 commercial workbenches) are excluded at export time.
+- **Unified Console Architecture**: Shares the same navigation, design system, and safety pipeline as Professional and Enterprise. Commercial-only backend and frontend source files (including the 27 R39–R65 commercial workbenches) are excluded at export time.
 - **Refined Console UI & User Management**: Unified secondary workbench layouts and right-side tertiary drawers. Renamed **Users & roles** to **User Management** and reorganized **System settings** into clear tabbed categories (AI & Models, Notifications & Collaboration, Licensing & Governance).
 - **Bilingual UI (`中文` / `EN`)**: Switch between Simplified Chinese and English from the login page or top bar without reloading or losing form drafts. Uses an offline compile-time dictionary with zero runtime translation requests.
 - **Team Collaboration (4-Role RBAC)**: Multi-user accounts with **Administrator / Operations / Development / Read-only** roles, optimistic concurrency checks, and self-disable protection. The first registered account becomes the local admin and automatically closes public registration.
@@ -59,7 +59,7 @@ This repository ships the full open-source code for these **18 modules across 7 
 
 Each separately registered server, database instance, or network device counts as one asset. Restore points do not count toward asset limits. Models, SMS, and storage are billed separately. Commercial editions ship as separate signed packages—**their source code is not included in this repository**.
 
-[Full 62-item edition matrix](VERSIONS.en.md)
+[Full 80-item edition matrix](VERSIONS.en.md)
 
 ---
 
@@ -129,12 +129,12 @@ Captured from the R34 Community Edition UI using isolated demo fixtures.
 
 ## Commercial Edition Extensions (Pro / Enterprise)
 
-Available in the separate commercial packages ([compare all 62 items](VERSIONS.en.md)):
+Available in the separate commercial packages ([compare all 80 items](VERSIONS.en.md)):
 
 - **Cross-network jobs (JyRelay)**: Managed Linux/Windows hosts connect outbound to a relay to receive approved jobs—no public IP or inbound management port required.
 - **Native protocol checks**: Windows (RDP / WinRM / PowerShell), databases (MySQL / MariaDB / PostgreSQL / Oracle / SQL Server / Redis), network devices (SNMP v2c / SSH CLI), and CSV import/export.
 - **Team workflows & automation**: Batch job approvals, canary/staged rollouts with pause-on-failure, controlled change orders & freeze-window governance, automated remediation with re-verification, vulnerability scans & advice, service checks, business metrics, terminal replay, and PDF reports.
-- **R39–R62 Commercial Workbenches**: Network device config snapshots & drift detection, on-call incident lifecycle with topology blast radius & redacted handoff, SSL/TLS certificate inventory & SLO error budgets, asset capacity forecasting & warranty lifecycle ledger, multi-host site/reverse-proxy orchestration (Baota / 1Panel / OpenResty / Nginx discovery & adoption), 5-engine database hot backup validation & sandbox restore drills, Docker/systemd orchestration & exposed port audit, and MLPS 2.0 / CIS / TLS compliance baseline evaluation with compensating waivers & submission-ready reply export.
+- **R39–R65 Commercial Workbenches (27 modules)**: Network config snapshots & drift detection, on-call incident lifecycle & redacted handoff, SSL/TLS certificate inventory & SLO error budgets, controlled change orders & freeze windows, capacity forecasting & warranty lifecycle, multi-host site/proxy orchestration (Baota / 1Panel / OpenResty / Nginx), 5-engine database hot backups & sandbox restore drills, Docker/systemd & K8s/K3s workload checks, MLPS 2.0 / CIS / TLS compliance baselines with submission-ready reply export, parameterized SOP runbooks, slow SQL fingerprinting & lock trees, middleware/MQ/JVM diagnostics, privileged SSH key fingerprint & port baselines, log template clustering & PII leak audit, customer SLA reconciliation reports, batch dead-man switches & crontab jitter governance, blameless postmortems (COE) & CAPA closure, SBOM supply-chain & zero-day exposure triage, FinOps cost & idle governance, DR failover drills (RTO/RPO), web file integrity monitoring (FIM) & hijack triage, alert storm noise reduction & escalation routing, zero-standing-privilege (JIT) access & post-use audits, golden config templates & parameter drift governance, tamper-evident SHA-256 log hash chains & stream continuity, and credential lifecycle & rotation governance.
 - **Escalation & extra channels**: Adds SMTP email, generic JSON webhooks, Alibaba/Tencent Cloud SMS, and unacknowledged-alert escalation alongside Feishu, WeCom, and DingTalk.
 - **Enterprise governance & HA**: Multi-tenant isolation, per-tenant AI token quotas, authorized subnet discovery, white-labeling, dual-instance HA failover, and PostgreSQL 16 offsite DR drills.
 

@@ -177,6 +177,16 @@ export function englishText(value:string){
     [/^更新哈希基线 · (.+)$/,'Update Hash Baseline · $1'],
     [/^完整性比对与暗链扫描 · (.+)$/,'Integrity & Hijack Scan · $1'],
     [/^事后合规复核 · #JIT-(\d+)$/,'Post-use Review · #JIT-$1'],
+    [/^(\d+) 项参数漂移$/,'$1 config drifts'],
+    [/^(\d+) 套黄金模板$/,'$1 golden templates'],
+    [/^(\d+) 个存证块完整$/,'$1 sealed blocks verified'],
+    [/^(\d+) 项高危待轮换$/,'$1 critical to rotate'],
+    [/^(\d+) 项纳管凭据$/,'$1 managed credentials'],
+    [/^(.+) 修复预览$/,'$1 Remediation Preview'],
+    [/^执行配置漂移比对 · (.+)$/,'Evaluate Config Drift · $1'],
+    [/^创建轮换计划 · (.+)$/,'Create Rotation Plan · $1'],
+    [/^推进轮换 · (.+) → (.+)$/,'Advance Rotation · $1 → $2'],
+    [/^当前存在生效中的封网冻结窗口（(.+)）：推进轮换双活切换或验收须填写应急工单号。$/,'Active freeze window ($1): an emergency ticket is required to advance rotation or verify cutover.'],
   ]
   for(const [pattern,replace] of notes)if(pattern.test(k))return k.replace(pattern,replace)
   return value
