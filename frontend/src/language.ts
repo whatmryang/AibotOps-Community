@@ -142,6 +142,14 @@ export function englishText(value:string){
     [/^等保 2\.0 三级 · 合规分 (\d+)%$/,'MLPS 2.0 L3 · Score $1%'],
     [/^CIS 基础加固 L1 · 合规分 (\d+)%$/,'CIS L1 · Score $1%'],
     [/^密评与传输密码专项 · 合规分 (\d+)%$/,'Crypto/TLS · Score $1%'],
+    [/^(\d+) 份 SOP 剧本$/,'$1 SOP runbooks'],
+    [/^(\d+) 步$/,'$1 steps'],
+    [/^(\d+) 个阻塞源$/,'$1 blockers'],
+    [/^(\d+) 个实例$/,'$1 instances'],
+    [/^(\d+) 个实例被封锁$/,'$1 blocked'],
+    [/^(\d+) 个中间件实例$/,'$1 middleware'],
+    [/^(\d+) 分$/,'$1 pts'],
+    [/^当前存在生效中的封网冻结窗口（(.+)）：.*$/,'Active freeze window ($1): standard changes blocked; read-only prechecks or emergency ticket allowed.'],
   ]
   for(const [pattern,replace] of notes)if(pattern.test(k))return k.replace(pattern,replace)
   return value

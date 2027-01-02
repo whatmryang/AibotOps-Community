@@ -1,4 +1,4 @@
-"""Compose deployment smoke check for AibotOps Community (R47 / V1.3.0)."""
+"""Compose deployment smoke check for AibotOps Community (R50 / V1.4.0)."""
 import json
 import os
 import urllib.error
@@ -22,10 +22,10 @@ html = get('/').decode('utf-8')
 assert 'AibotOps' in html
 health = json.loads(get('/api/health'))
 assert health['status'] == 'ok' and health['build']['channel'] == 'community'
-assert health['build']['release'] == 'R47'
+assert health['build']['release'] == 'R50'
 brand = json.loads(get('/api/license/brand'))
 assert brand['edition'] == 'community'
 get('/api/hosts', expected=401)
 get('/api/users', expected=401)
 get('/api/audit/logs', expected=401)
-print('PASS compose R47: health, frontend, brand, anonymous route guards')
+print('PASS compose R50: health, frontend, brand, anonymous route guards')

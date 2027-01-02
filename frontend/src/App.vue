@@ -36,7 +36,7 @@
       </div>
     </aside>
     <main>
-      <div v-if="demo" class="demo-note"><span>社区版体验 R47 · 样例数据只读</span><button @click="goSettings('edition')">版本与授权 ↗</button></div>
+      <div v-if="demo" class="demo-note"><span>社区版体验 R50 · 样例数据只读</span><button @click="goSettings('edition')">版本与授权 ↗</button></div>
       <div class="topbar">
         <button class="icon-btn desktop-icon" :title="collapsed?'展开导航':'折叠导航'" @click="collapsed=!collapsed"><UiIcon :name="collapsed?'expand':'fold'" :size="18"/></button>
         <button class="icon-btn mobile-icon" aria-label="打开菜单" @click="drawer=true"><UiIcon name="menu" :size="20"/></button>
@@ -94,6 +94,7 @@
           <component v-if="canRenderPage(page)" v-bind="commercial[page]?{moduleKey:page}:{}" ref="activeView" :is="PAGES[page]" :key="page" @exit="exitScreen" @navigate="openByKey" @settings="goSettings" />
         </keep-alive>
       </div>
+      <div v-if="pwdToast" role="status" class="pwd-toast">{{ pwdToast }}</div>
       <!-- 修改密码弹窗 -->
       <div class="pwd-mask" v-if="showPwd" @click.self="showPwd = false">
         <div class="pwd-dlg">
@@ -141,6 +142,9 @@ import SiteOpsPage from './pages/SiteOpsPage.vue'
 import DbBackupPage from './pages/DbBackupPage.vue'
 import ContainerOpsPage from './pages/ContainerOpsPage.vue'
 import ComplianceOpsPage from './pages/ComplianceOpsPage.vue'
+import RunbookOpsPage from './pages/RunbookOpsPage.vue'
+import DbPerfOpsPage from './pages/DbPerfOpsPage.vue'
+import MiddlewareOpsPage from './pages/MiddlewareOpsPage.vue'
 import DiscoveryPage from './pages/DiscoveryPage.vue'
 import ScriptsPage from './pages/ScriptsPage.vue'
 import CommercialPage from './pages/CommercialPage.vue'
@@ -170,6 +174,8 @@ const userMenu = ref(false)
 const showPwd = ref(false)
 const pwdBusy = ref(false)
 const pwdErr = ref('')
+const pwdToast = ref('')
+let pwdToastTimer: any = null
 const pwdForm = ref({ old_password: '', new_password: '', confirm: '' })
 
 function openPwdDlg() {
@@ -190,7 +196,9 @@ async function submitPwd() {
     await api.post('/api/auth/change-password', {
       token: auth.token, old_password: f.old_password, new_password: f.new_password })
     showPwd.value = false
-    alert('密码已修改，请牢记新密码')
+    pwdToast.value = '密码已修改，请牢记新密码'
+    clearTimeout(pwdToastTimer)
+    pwdToastTimer = setTimeout(() => { pwdToast.value = '' }, 3500)
   } catch (e: any) {
     pwdErr.value = e?.message || '修改失败'
   } finally {
@@ -265,6 +273,7 @@ const subTabState = reactive<Record<string, string>>({
   vuln: 'vuln',
   service: 'service',
   jobs: 'jobs',
+  scripts: 'scripts',
   inspection: 'inspection',
   tickets: 'tickets',
 })
@@ -296,9 +305,14 @@ const WORKSPACES: Record<string, SubTabDef[]> = {
   service: [
     { key: 'service', label: '服务拨测', comp: ServicePage, allowed: () => !demo && !requiredTier('service') },
     { key: 'cert_slo', label: '证书与 SLO 预算', comp: CertSloPage, wrap: true, allowed: () => !demo && sectionEnabled('cert_slo') },
+    { key: 'middleware_ops', label: '中间件与消息队列', comp: MiddlewareOpsPage, wrap: true, allowed: () => !demo && sectionEnabled('middleware_ops') },
     { key: 'biz', label: '业务打点', comp: BizPage, allowed: () => !demo && !requiredTier('biz') },
     { key: 'topology', label: '拓扑与影响', comp: ImpactOps, wrap: true, props: { section: 'impact' }, allowed: () => !demo && sectionEnabled('topology') },
     { key: 'topology_discover', label: '连接依赖发现', comp: AdvancedOps, wrap: true, props: { section: 'impact', flat: true }, allowed: () => !demo && sectionEnabled('topology') && can('monitor_manage') },
+  ],
+  scripts: [
+    { key: 'scripts', label: '单步脚本库', comp: ScriptsPage, allowed: () => true },
+    { key: 'runbook_ops', label: 'SOP 运维剧本', comp: RunbookOpsPage, wrap: true, allowed: () => !demo && sectionEnabled('runbook_ops') },
   ],
   jobs: [
     { key: 'jobs', label: '任务审批队列', comp: JobsPage, allowed: () => !demo && !requiredTier('jobs') },
@@ -311,6 +325,7 @@ const WORKSPACES: Record<string, SubTabDef[]> = {
   inspection: [
     { key: 'inspection', label: '全量巡检', comp: InspectionPage, allowed: () => !demo && !requiredTier('inspection') },
     { key: 'anomaly', label: '单机深排', comp: AnomalyPage, allowed: () => !demo && !requiredTier('anomaly') },
+    { key: 'db_perf', label: '数据库深度诊断', comp: DbPerfOpsPage, wrap: true, allowed: () => !demo && sectionEnabled('db_perf') },
     { key: 'autonomy', label: '处置复盘', comp: ImpactOps, wrap: true, props: { section: 'autonomy' }, allowed: () => !demo && sectionEnabled('autonomy') },
     { key: 'autonomy_policy', label: '自动处置策略', comp: AdvancedOps, wrap: true, props: { section: 'autonomy', flat: true }, allowed: () => !demo && sectionEnabled('autonomy') && can('vuln_manage') && can('monitor_manage') },
   ],
@@ -330,6 +345,9 @@ const SUB_ROUTE_MAP: Record<string, { parent: string; sub?: string; settings?: s
   db_backup: { parent: 'backup', sub: 'db_backup' },
   net_config: { parent: 'backup', sub: 'net_config' },
   compliance_ops: { parent: 'vuln', sub: 'compliance_ops' },
+  runbook_ops: { parent: 'scripts', sub: 'runbook_ops' },
+  db_perf: { parent: 'inspection', sub: 'db_perf' },
+  middleware_ops: { parent: 'service', sub: 'middleware_ops' },
   incident_ops: { parent: 'duty', sub: 'incident_ops' },
   cert_slo: { parent: 'service', sub: 'cert_slo' },
   change_ops: { parent: 'jobs', sub: 'change_ops' },
@@ -535,9 +553,10 @@ function itemSearchText(n: any, groupTitle: string): string {
   if (n.key === 'files') parts.push('文件管理 建站 站点 反代 宝塔 1panel nginx openresty vhost acme site proxy')
   if (n.key === 'backup') parts.push('主机文件快照 数据库备份 热备 rpo rto 沙箱演练 网络设备配置 漂移检测 config backup db mysql pg redis dameng drill network switch router vrp comware ios')
   if (n.key === 'duty') parts.push('值班排班 事件闭环 交接 值班交接 影响面 告警归并 incident handoff blast radius duty')
-  if (n.key === 'service') parts.push('服务拨测 证书 到期 ssl tls slo 错误预算 可用性预算 业务打点 业务拓扑 依赖发现 service cert budget biz topology impact')
+  if (n.key === 'service') parts.push('服务拨测 证书 到期 ssl tls slo 错误预算 可用性预算 中间件 消息队列 rabbitmq kafka tomcat jvm elasticsearch redis 业务打点 业务拓扑 依赖发现 service cert budget middleware mq biz topology impact')
+  if (n.key === 'scripts') parts.push('脚本库 单步脚本 sop 运维剧本 编排 预检 runbook playbook')
   if (n.key === 'jobs') parts.push('任务与审批 任务审批队列 变更单 封网 冻结 变更窗口 change freeze window approval')
-  if (n.key === 'inspection') parts.push('一键巡检 异常排查 智能处置 自动处置策略 inspection anomaly autonomy')
+  if (n.key === 'inspection') parts.push('一键巡检 异常排查 数据库深度诊断 慢查询 指纹 脱敏 行锁 阻塞 智能处置 自动处置策略 inspection anomaly db perf slow sql lock autonomy')
   if (n.key === 'cluster') parts.push('双机集群 异地灾备 存储目标与副本 cluster recovery dr backup')
   if (n.key === 'tickets') parts.push('客户工单 客户运营 授权订单 tickets billing orders')
   if (n.key === 'users') {
@@ -624,15 +643,20 @@ function navTo(n: any) {
   } else if (n.key === 'service') {
     if (/依赖|dependency/i.test(q)) openByKey('topology_discover')
     else if (/拓扑|影响|topology|impact/i.test(q)) openByKey('topology')
+    else if (/中间件|消息队列|rabbitmq|kafka|jvm|tomcat|elasticsearch|middleware|mq/i.test(q)) openByKey('middleware_ops')
     else if (/证书|到期|ssl|tls|slo|预算|cert|budget/i.test(q)) openByKey('cert_slo')
     else if (/打点|biz/i.test(q)) openByKey('biz')
     else openByKey('service')
+  } else if (n.key === 'scripts') {
+    if (/sop|剧本|编排|runbook|playbook/i.test(q)) openByKey('runbook_ops')
+    else openByKey('scripts')
   } else if (n.key === 'jobs') {
     if (/变更单|封网|冻结|变更窗口|change|freeze/i.test(q)) openByKey('change_ops')
     else openByKey('jobs')
   } else if (n.key === 'inspection') {
     if (/策略|policy/i.test(q)) openByKey('autonomy_policy')
     else if (/复盘|处置|autonomy|remediation/i.test(q)) openByKey('autonomy')
+    else if (/数据库|慢查询|指纹|行锁|阻塞|db.?perf|slow.?sql|lock/i.test(q)) openByKey('db_perf')
     else if (/深排|异常|anomaly|diagnosis/i.test(q)) openByKey('anomaly')
     else openByKey('inspection')
   } else if (n.key === 'cluster') {
@@ -759,6 +783,7 @@ main{flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden}
 .tb-menu button{width:100%;padding:10px;gap:10px;justify-content:flex-start;font-size:13px}
 .tb-menu .exit{color:var(--red)}
 .pwd-mask{position:fixed;inset:0;background:#0b1b3766;display:grid;place-items:center;z-index:500}
+.pwd-toast{position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:600;background:#0f6b41;color:#fff;padding:10px 18px;border-radius:8px;font-size:13px;box-shadow:0 10px 28px #0c204333}
 .pwd-dlg{width:min(92vw,400px);border-radius:13px;background:white;padding:25px;box-shadow:0 14px 52px #0c204340}
 .pwd-dlg label{display:grid;gap:6px;font-size:13px;margin:16px 0}
 .pwd-dlg input{width:100%;height:38px}

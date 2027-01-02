@@ -27,7 +27,7 @@
         </label>
         <button class="primary full" type="submit" :disabled="busy">{{ busy ? '登录中…' : '登录' }}</button>
         <div v-if="demo" class="switch dim demo-login">
-          <b>社区版体验 R47 · 只读样例</b>
+          <b>社区版体验 R50 · 只读样例</b>
           <div>账号 {{ sampleAccount }}　密码 {{ samplePassword }}</div>
           <button type="button" class="link" @click="loginForm.email=sampleAccount;loginForm.password=samplePassword">一键填入</button>
         </div>

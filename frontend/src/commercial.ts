@@ -20,6 +20,9 @@ export const commercial:Record<string,Module>={
   db_backup:{section:'db_backup',icon:'backup',allowed:()=>featEnabled('inspection')},
   container_ops:{section:'container_ops',icon:'hosts',allowed:()=>featEnabled('batch_assets')},
   compliance_ops:{section:'compliance_ops',icon:'vuln',allowed:()=>featEnabled('vuln_fix')},
+  runbook_ops:{section:'runbook_ops',icon:'scripts',allowed:()=>featEnabled('team_jobs')},
+  db_perf:{section:'db_perf',icon:'inspection',allowed:()=>featEnabled('inspection')},
+  middleware_ops:{section:'middleware_ops',icon:'service',allowed:()=>featEnabled('service_checks')},
 }
 export function sectionEnabled(key:string){
  return !['community','demo'].includes(import.meta.env.MODE) && !!commercial[key]?.allowed()
