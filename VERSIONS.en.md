@@ -1,15 +1,15 @@
-# AibotOps Editions & Feature Matrix (R56 / V1.6.0)
+# AibotOps Editions & Feature Matrix (R59 / V1.7.0)
 
 [Back to Community](README.en.md) · [简体中文](VERSIONS.md) · [Setup Guide](docs/GUIDE.en.md) · [Live Demo](https://ops.jyops.cn/) · [Website](https://www.jyops.cn/en/products.html#aibotops)
 
 ## How to Choose
 
 - **Community (this repo)**: Free forever, up to **30 assets**, **18 modules across 7 groups** including bilingual UI (`中文` / `EN`), 4-role RBAC, live dashboard, on-call schedule, log monitoring, remote file manager, script library, scheduled tasks, knowledge base, config backups (no software quota on self-provided storage), 8-tab WAF management, multi-endpoint/local keyless AI routing, and expert support quotes.
-- **Professional**: Up to **100 assets** (CNY 1,980/year). Adds JyRelay cross-network jobs, native Windows/database/network inspections, service checks, business metrics, fleet inspections, anomaly analysis, vulnerability remediation, staged deployments, full batch job approvals, PDF reports, self-check, terminal replay, and the **18 R39–R56 commercial workbenches** (network config drift detection, on-call incident lifecycle & redacted handoff, SSL/TLS cert inventory & SLO error budgets, change orders & freeze governance, capacity forecasting & warranty ledger, and multi-host site/proxy orchestration with Baota/1Panel adoption).
+- **Professional**: Up to **100 assets** (CNY 1,980/year). Adds JyRelay cross-network jobs, native Windows/database/network inspections, service checks, business metrics, fleet inspections, anomaly analysis, vulnerability remediation, staged deployments, full batch job approvals, PDF reports, self-check, terminal replay, and the **21 R39–R59 commercial workbenches** (network config drift detection, on-call incident lifecycle & redacted handoff, SSL/TLS cert inventory & SLO error budgets, change orders & freeze governance, capacity forecasting & warranty ledger, and multi-host site/proxy orchestration with Baota/1Panel adoption).
 - **Enterprise**: Up to **500 assets** (CNY 4,980/year). Adds multi-tenant isolation, per-organization AI token quotas, authorized subnet discovery, custom branding, and priority expert support response.
 - **Custom**: Unlimited assets; scope, integrations, and support defined by contract.
 
-These 71 entries match `plans.json` in R56 (V1.6.0). A dash (`—`) means the feature is not included. This repository contains only Community Edition source code.
+These 74 entries match `plans.json` in R59 (V1.7.0). A dash (`—`) means the feature is not included. This repository contains only Community Edition source code.
 
 | Edition | Registered Assets | Software | Expert Support |
 | --- | --- | --- | --- |
@@ -58,6 +58,7 @@ Each separately registered server, database instance, or network device counts a
 | **Multi-host site & proxy orchestration (Baota/1Panel adoption)** | — | Nginx/OpenResty orchestration, read-only Baota/1Panel discovery & ACME renewal | Nginx/OpenResty orchestration, read-only Baota/1Panel discovery & ACME renewal |
 | **MLPS 2.0 / CIS compliance baselines & audit replies** | — | 16-control evaluation, compensating waivers & submission-ready reply export | 16-control evaluation, compensating waivers & submission-ready reply export |
 | **Privileged accounts, SSH key fingerprints & port baseline governance** | — | authorized_keys fingerprint ledger, cross-host shared-key detection & public port drift governance | authorized_keys fingerprint ledger, cross-host shared-key detection & public port drift governance |
+| **Software supply-chain SBOM & zero-day exposure triage** | — | Cross-host package ledger, active vs dormant exposure triage & submission-ready reply export | Cross-host package ledger, active vs dormant exposure triage & submission-ready reply export |
 
 ## Monitoring & Alerts
 
@@ -101,6 +102,7 @@ Each separately registered server, database instance, or network device counts a
 | **Parameterized SOP runbook orchestration** | — | Multi-step precheck/execute playbooks, injection guards & freeze-window integration | Multi-step precheck/execute playbooks, injection guards & freeze-window integration |
 | **Database slow SQL fingerprinting & row-lock diagnostics** | — | Connection watermarks, PII-masked slow query fingerprints & lock-blocker trees | Connection watermarks, PII-masked slow query fingerprints & lock-blocker trees |
 | **Batch dead-man switches & host crontab jitter governance** | — | Heartbeat SLA alerts, redacted crontab adoption & top-of-hour burst staggering | Heartbeat SLA alerts, redacted crontab adoption & top-of-hour burst staggering |
+| **Business continuity & DR failover drills (RTO/RPO)** | — | Multi-scenario DR runplans, freeze-gated failovers, RTO/RPO checks & redacted certificates | Multi-scenario DR runplans, freeze-gated failovers, RTO/RPO checks & redacted certificates |
 
 ## Audit, Collaboration & Delivery
 
@@ -117,6 +119,7 @@ Each separately registered server, database instance, or network device counts a
 | **Expert support** | Quoted per request | Quoted per request | Priority response |
 | **Customer SLA reconciliation & acceptance reports** | — | 6-clause SLA contract scoring, workload ledger & redacted sign-off export | 6-clause SLA contract scoring, workload ledger & redacted sign-off export |
 | **Blameless postmortems (COE) & CAPA closure** | — | TTD/TTR timelines, 5-Whys analysis, P1 closure gates & publish to KB | TTD/TTR timelines, 5-Whys analysis, P1 closure gates & publish to KB |
+| **Cloud & hybrid FinOps cost & idle governance** | — | Infra + AI token spend, zombie/oversized rightsizing & annualized ROI report | Infra + AI token spend, zombie/oversized rightsizing & annualized ROI report |
 
 ## Licensing & Migration
 

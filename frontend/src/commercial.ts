@@ -29,6 +29,9 @@ export const commercial:Record<string,Module>={
   batch_ops:{section:'batch_ops',icon:'cron',allowed:()=>featEnabled('team_jobs')},
   k8s_ops:{section:'k8s_ops',icon:'hosts',allowed:()=>featEnabled('batch_assets')},
   postmortem_ops:{section:'postmortem_ops',icon:'kb',allowed:()=>featEnabled('inspection')},
+  sbom_ops:{section:'sbom_ops',icon:'vuln',allowed:()=>featEnabled('vuln_fix')},
+  finops_ops:{section:'finops_ops',icon:'report',allowed:()=>featEnabled('reports')},
+  dr_drill_ops:{section:'dr_drill_ops',icon:'backup',allowed:()=>featEnabled('inspection')},
 }
 export function sectionEnabled(key:string){
  return !['community','demo'].includes(import.meta.env.MODE) && !!commercial[key]?.allowed()

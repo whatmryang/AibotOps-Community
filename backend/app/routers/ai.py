@@ -37,7 +37,7 @@ class ChatIn(BaseModel):
     session_id: int | None = None
     message: str
     mode: str = 'agent'
-READ_TOOLS = {'host_list', 'monitor_overview', 'monitor_query', 'alert_list', 'job_status', 'kb_search', 'kb_read', 'anomaly_result', 'cmd_classify', 'commercial_posture_overview', 'db_middleware_diagnostics', 'runbook_catalog_search', 'sec_log_sla_diagnostics', 'batch_k8s_coe_diagnostics'}
+READ_TOOLS = {'host_list', 'monitor_overview', 'monitor_query', 'alert_list', 'job_status', 'kb_search', 'kb_read', 'anomaly_result', 'cmd_classify', 'commercial_posture_overview', 'db_middleware_diagnostics', 'runbook_catalog_search', 'sec_log_sla_diagnostics', 'batch_k8s_coe_diagnostics', 'sbom_finops_dr_diagnostics'}
 
 def _allowed(name, user, mode):
     return False

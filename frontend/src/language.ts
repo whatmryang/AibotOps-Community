@@ -160,6 +160,13 @@ export function englishText(value:string){
     [/^(\d+) 个集群$/,'$1 clusters'],
     [/^(\d+) 份 COE 复盘$/,'$1 COE reports'],
     [/^当前存在生效中的封网冻结窗口（(.+)）：已拦截常规扩缩与重启变更，仅允许只读诊断。$/,'Active freeze window ($1): standard scale/restart actions blocked; read-only diagnostics allowed.'],
+    [/^(\d+) 项公网真暴露$/,'$1 active exposed'],
+    [/^(\d+) 条预警规则$/,'$1 advisories'],
+    [/^预算消耗 ([\d.]+)%$/,'Budget burn $1%'],
+    [/^阈值 ([\d.]+)%$/,'Threshold $1%'],
+    [/^待优化 (\d+) 台$/,'$1 optimizable'],
+    [/^(\d+) 份容灾预案$/,'$1 DR plans'],
+    [/^当前存在生效中的封网冻结窗口（(.+)）：已拦截实切容灾演练，仅允许桌面推演或只读预检。$/,'Active freeze window ($1): controlled switch blocked; tabletop or read-only probes allowed.'],
   ]
   for(const [pattern,replace] of notes)if(pattern.test(k))return k.replace(pattern,replace)
   return value
