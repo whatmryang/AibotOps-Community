@@ -3,7 +3,12 @@
     <transition name="toast-fade">
       <div v-if="msg" :class="['msg-toast', msgOk ? 'ok' : 'err']">{{ msg }}</div>
     </transition>
-    <h2>系统设置</h2>
+    <div class="ws-head">
+      <div class="ws-title">
+        <h2>系统设置</h2>
+        <span v-if="activeItemName" class="ws-pill">{{ activeItemName }}</span>
+      </div>
+    </div>
     <div class="settings-shell">
     <nav class="tabs8" aria-label="系统设置">
       <section v-for="group in settingsGroups" :key="group.name" :aria-label="group.name">
@@ -474,6 +479,13 @@ const showLic = ref(false)
 const licText = ref('')
 const machineCode = ref('')
 const showPricing = ref(false)
+const activeItemName = computed(() => {
+  for (const g of settingsGroups.value) {
+    const f = g.items.find((i: any) => i.id === panel.value)
+    if (f) return f.name
+  }
+  return ''
+})
 
 // Token 充值入口
 const shop = ref<any>({ enabled: false })

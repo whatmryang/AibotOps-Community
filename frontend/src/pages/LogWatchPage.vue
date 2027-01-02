@@ -1,110 +1,174 @@
 <template>
   <div class="page">
-    <div v-if="refreshFailed" class="card" role="alert">数据更新失败，请稍后重试。 <button @click="refresh">重试</button></div>
-    <div class="top">
-      <h2>日志监控</h2>
-      <button class="primary" @click="showForm = true" v-if="canManage">＋ 新盯防规则</button>
-    </div>
-    <p class="hint dim">增量盯防主机日志：每隔一段时间只读取新增行（行数游标，不拉全量、不重复告警），命中后按已配置渠道通知。首次采集建立基线，积压日志分批读取。</p>
+    <div v-if="refreshFailed" class="card lw-err-banner" role="alert">数据更新异常，请稍后重试。 <button @click="refresh">重试</button></div>
 
-    <!-- 内置模板 -->
-    <div class="card presets" v-if="canManage && presets.length">
-      <b class="small">一键套用：</b>
-      <a v-for="(p, i) in presets" :key="i" class="preset" :title="p.desc" @click="applyPreset(i)">
-        <span class="sev" :class="p.severity">{{sevName(p.severity)}}</span> {{ p.name }}
-      </a>
+    <div class="ws-head">
+      <div class="ws-title">
+        <h2>日志监控</h2>
+        <span class="ws-pill" :class="errorTargetCount ? 'err' : (enabledCount ? 'ok' : '')">
+          {{ enabledCount ? '启用 ' + enabledCount + ' 条规则' : '暂无启用规则' }}
+        </span>
+        <span class="ws-sub">按行数游标增量盯防主机日志，不拉全量、不重复告警；首轮采集建立基线，命中后按渠道通知。</span>
+      </div>
+      <div class="ws-acts">
+        <button @click="load">刷新</button>
+        <button class="primary" @click="showForm = true" v-if="canManage">＋ 新建盯防规则</button>
+      </div>
     </div>
 
-    <div class="cols">
-      <!-- 规则列表 -->
-      <div class="card">
-        <div class="card-head"><b>盯防规则</b><span class="dim small">{{ rules.length }} 条</span></div>
-        <div v-for="r in rules" :key="r.id" class="rule" :class="{ off: !r.enabled }">
+    <div class="ws-strip">
+      <div><span>启用规则</span><b>{{ enabledCount }}</b></div>
+      <div class="green"><span>采集正常</span><b>{{ okTargetCount }}</b></div>
+      <div :class="{ red: errorTargetCount }"><span>采集异常</span><b>{{ errorTargetCount }}</b></div>
+      <div :class="{ warn: hits.length }"><span>近期命中批次</span><b>{{ hits.length }}</b></div>
+    </div>
+
+    <div class="ws-tabs" role="tablist" aria-label="日志监控视图">
+      <button type="button" role="tab" :class="{ on: view === 'hits' }" :aria-selected="view === 'hits'" @click="view = 'hits'">
+        命中日志流<span v-if="hits.length" class="ws-cnt alert">{{ hits.length }}</span>
+      </button>
+      <button type="button" role="tab" :class="{ on: view === 'rules' }" :aria-selected="view === 'rules'" @click="view = 'rules'">
+        盯防规则与常用模板<span class="ws-cnt">{{ rules.length }}</span>
+      </button>
+    </div>
+
+    <!-- 命中日志流 -->
+    <template v-if="view === 'hits'">
+      <div class="ws-table-card" v-if="hits.length">
+        <table>
+          <thead>
+            <tr><th>命中行数</th><th>主机</th><th>日志文件</th><th>内容摘要</th><th>时间</th><th>操作</th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="h in hits" :key="h.id" class="ws-row-click" @click="activeHit = h">
+              <td><span class="tag red">{{ h.hit_count + ' 行' }}</span></td>
+              <td><b>{{ h.host_name }}</b></td>
+              <td class="mono small dim">{{ h.log_path }}</td>
+              <td class="mono small lw-preview">{{ firstLine(h.lines) }}</td>
+              <td class="dim small">{{ fmt(h.ts) }}</td>
+              <td @click.stop><button type="button" class="mini" @click="activeHit = h">查看上下文</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div v-else class="card empty dim">目前没有匹配记录。请切换到「盯防规则与常用模板」核对各目标采集状态。</div>
+    </template>
+
+    <!-- 盯防规则与模板 -->
+    <template v-else>
+      <div class="card presets" v-if="canManage && presets.length">
+        <b class="small">常用模板一键套用：</b>
+        <button v-for="(p, i) in presets" :key="i" type="button" class="preset" :title="p.desc" @click="applyPreset(i)">
+          <span class="sev" :class="p.severity">{{ sevName(p.severity) }}</span> {{ p.name }}
+        </button>
+      </div>
+
+      <div class="ws-grid-2" v-if="rules.length">
+        <div v-for="r in rules" :key="r.id" class="card rule" :class="{ off: !r.enabled }">
           <div class="r-head">
             <span class="sev" :class="r.severity">{{ sevName(r.severity) }}</span>
             <b>{{ r.name }}</b>
             <span :class="['tag', r.enabled ? 'green' : 'gray']">{{ r.enabled ? '启用' : '停用' }}</span>
-            <span class="right">
-              <button class="mini" @click="checkNow(r)" v-if="canManage">立即检查</button>
-              <button class="mini" @click="toggle(r)" v-if="canManage">{{ r.enabled ? '停用' : '启用' }}</button>
-              <button class="mini danger" @click="delRule(r)" v-if="canManage">删除</button>
-            </span>
-          </div>
-          <div v-if="r.enabled && !r.targets?.length" class="watch-line">尚无可用的采集目标或状态</div>
-          <div v-for="t in r.targets" :key="t.host+'|'+t.path" class="watch-line">
-            <span class="tag" :class="t.status==='ok'?'green':['stale','error'].includes(t.status)?'red':'yellow'">{{ labels[t.status] || '未知' }}</span>
-            <strong>{{ t.host }}</strong>
-            <span>上次成功 {{ t.last_ok ? fmt(t.last_ok) : '—' }}</span>
-            <span v-if="t.backlog">积压 {{ t.backlog }} 行</span>
-            <span v-if="t.error" class="red">{{ t.error }} · {{ fmt(t.attempt) }}</span>
-            <small v-if="r.targets.length>1">{{ t.path }}</small>
           </div>
           <div class="dim small r-meta">
-            <code>{{ r.pattern }}</code>
-            <span>{{ r.log_paths }}</span>
-            <span>间隔 {{ r.interval }} 秒 · {{ r.ai_analyze ? 'AI简析' : '无AI' }}{{ r.channels ? ' · 通知#' + r.channels : ' · 仅记录，未配置通知' }}</span>
+            <code class="lw-pat">{{ r.pattern }}</code>
+            <span class="mono">{{ r.log_paths }}</span>
+            <span>{{ '间隔 ' + r.interval + ' 秒 · ' + (r.ai_analyze ? 'AI 简析' : '无 AI') + (r.channels ? ' · 通知#' + r.channels : ' · 仅记录') }}</span>
+          </div>
+          <div class="lw-targets" v-if="r.targets?.length">
+            <div v-for="t in r.targets" :key="t.host + '|' + t.path" class="watch-line">
+              <span class="tag" :class="t.status === 'ok' ? 'green' : ['stale', 'error'].includes(t.status) ? 'red' : 'yellow'">{{ labels[t.status] || '未知' }}</span>
+              <strong>{{ t.host }}</strong>
+              <span class="dim">{{ '上次成功 ' + (t.last_ok ? fmt(t.last_ok) : '—') }}</span>
+              <span v-if="t.backlog" class="dim">{{ '积压 ' + t.backlog + ' 行' }}</span>
+              <span v-if="t.error" class="red">{{ t.error }}</span>
+            </div>
+          </div>
+          <div v-else-if="r.enabled" class="watch-line dim">尚无可用的采集目标或状态</div>
+          <div class="r-foot" v-if="canManage">
+            <button class="mini" @click="checkNow(r)">立即检查</button>
+            <button class="mini" @click="toggle(r)">{{ r.enabled ? '停用' : '启用' }}</button>
+            <button class="mini danger" @click="delRule(r)">删除</button>
           </div>
         </div>
-        <div v-if="!rules.length" class="dim empty">暂无监控规则</div>
       </div>
+      <div v-else class="card empty dim">暂无日志盯防规则。可套用上方常用模板或点击右上「新建盯防规则」</div>
+    </template>
 
-      <!-- 命中记录 -->
-      <div class="card">
-        <div class="card-head"><b>命中记录</b><button class="mini" @click="load">刷新</button></div>
-        <div v-for="h in hits" :key="h.id" class="hit">
-          <div class="h-head">
-            <span class="tag red">{{ h.hit_count }} 行</span>
-            <b>{{ h.host_name }}</b>
-            <span class="dim small mono">{{ h.log_path }}</span>
-            <span class="dim small right">{{ fmt(h.ts) }}</span>
-          </div>
-          <pre class="h-lines mono">{{ h.lines }}</pre>
-          <div v-if="h.ai_analysis" class="h-ai">{{ h.ai_analysis }}</div>
-          <div v-if="h.notified" class="dim small">通知：{{ h.notified }}</div>
+    <!-- 三级右侧宽抽屉：日志命中上下文与 AI 解读 -->
+    <WsDrawer
+      :open="!!activeHit"
+      wide
+      :title="activeHit ? '日志命中 · ' + activeHit.host_name : ''"
+      :subtitle="activeHit ? activeHit.log_path + ' · ' + fmt(activeHit.ts) : ''"
+      @close="activeHit = null"
+    >
+      <template #badge v-if="activeHit">
+        <span class="tag red">{{ activeHit.hit_count + ' 行命中' }}</span>
+      </template>
+      <template v-if="activeHit">
+        <div class="ws-kv">
+          <div><small>来源主机</small><b>{{ activeHit.host_name }}</b></div>
+          <div><small>命中时间</small><span>{{ fmt(activeHit.ts) }}</span></div>
+          <div><small>日志文件</small><span class="mono">{{ activeHit.log_path }}</span></div>
+          <div><small>通知状态</small><span>{{ activeHit.notified || '仅记录' }}</span></div>
         </div>
-        <div v-if="!hits.length" class="dim empty">目前没有匹配记录。请结合规则的采集状态判断。</div>
-      </div>
-    </div>
+        <div class="ws-drawer-sec" v-if="activeHit.ai_analysis">
+          <h4>AI 上下文简析</h4>
+          <div class="h-ai">{{ activeHit.ai_analysis }}</div>
+        </div>
+        <div class="ws-drawer-sec">
+          <h4>命中日志原文</h4>
+          <pre class="ws-code-box wrap">{{ activeHit.lines }}</pre>
+        </div>
+      </template>
+      <template #footer>
+        <button @click="activeHit = null">关闭</button>
+      </template>
+    </WsDrawer>
 
-    <!-- 新建/编辑弹窗 -->
-    <div class="mask" v-if="showForm" @click.self="showForm = false">
-      <div class="dlg">
-        <h3>新盯防规则</h3>
-        <label>规则名称 <input v-model="form.name" placeholder="如：nginx 5xx 激增" /></label>
-        <label>主机
-          <select v-model="form.hostSel" multiple size="4">
-            <option value="">全部 Linux 主机</option>
-            <option v-for="h in linuxHosts" :key="h.id" :value="String(h.id)">{{ h.name }} ({{ h.ip }})</option>
-          </select>
-          <em class="dim">不选=全部 Linux 主机；按住 Ctrl 多选</em>
-        </label>
-        <label>日志路径（逗号分隔，不存在的自动跳过）
-          <input v-model="form.log_paths" class="mono" placeholder="/var/log/messages,/var/log/nginx/error.log" /></label>
-        <label>关键字正则（egrep 语法，忽略大小写）
-          <input v-model="form.pattern" class="mono" placeholder="如：oom-kill|Out of memory" /></label>
-        <div class="grid3">
-          <label>严重度
-            <select v-model="form.severity">
-              <option value="critical">严重</option><option value="high">高</option>
-              <option value="medium">中</option><option value="low">低</option>
-            </select></label>
-          <label>检查间隔(秒) <input v-model.number="form.interval" type="number" min="30" max="86400" /></label>
-          <label>通知附样本行数 <input v-model.number="form.max_hits_per_alert" type="number" min="1" max="100" /></label>
-        </div>
-        <label>通知渠道
-          <span class="chan-pick">
-            <label v-for="c in channels" :key="c.id" class="chk">
-              <input type="checkbox" :value="String(c.id)" v-model="form.chanList" /> {{ c.name }}
+    <!-- 新建弹窗 -->
+    <div class="ws-modal-mask" v-if="showForm" @click.self="showForm = false">
+      <div class="ws-modal">
+        <div class="dlg">
+          <h3>新建日志盯防规则</h3>
+          <label>规则名称 <input v-model="form.name" placeholder="如：Nginx 5xx 激增" /></label>
+          <label>主机
+            <select v-model="form.hostSel" multiple size="4">
+              <option value="">全部 Linux 主机</option>
+              <option v-for="h in linuxHosts" :key="h.id" :value="String(h.id)">{{ h.name + ' (' + h.ip + ')' }}</option>
+            </select>
+            <em class="dim">不选 = 全部 Linux 主机；按住 Ctrl 多选</em>
+          </label>
+          <label>日志路径（逗号分隔，不存在的自动跳过）
+            <input v-model="form.log_paths" class="mono" placeholder="/var/log/messages,/var/log/nginx/error.log" /></label>
+          <label>关键字正则（egrep 语法，忽略大小写）
+            <input v-model="form.pattern" class="mono" placeholder="如：oom-kill|Out of memory" /></label>
+          <div class="grid3">
+            <label>严重度
+              <select v-model="form.severity">
+                <option value="critical">严重</option><option value="high">高</option>
+                <option value="medium">中</option><option value="low">低</option>
+              </select>
             </label>
-            <span v-if="!channels.length" class="dim small">（到监控中心→告警规则页添加渠道）</span>
-          </span>
-        </label>
-        <label class="chk"><input type="checkbox" v-model="form.ai_analyze" /> 命中后 AI 简析日志上下文</label>
-        <div class="dlg-act">
-          <button class="btn" @click="showForm = false">取消</button>
-          <button class="btn primary" @click="save" :disabled="busy">保存并启用</button>
+            <label>检查间隔 (秒) <input v-model.number="form.interval" type="number" min="30" max="86400" /></label>
+            <label>附带样本行数 <input v-model.number="form.max_hits_per_alert" type="number" min="1" max="100" /></label>
+          </div>
+          <label>通知渠道
+            <span class="chan-pick">
+              <label v-for="c in channels" :key="c.id" class="chk">
+                <input type="checkbox" :value="String(c.id)" v-model="form.chanList" /> {{ c.name }}
+              </label>
+              <span v-if="!channels.length" class="dim small">（到监控中心 → 规则与静默添加渠道）</span>
+            </span>
+          </label>
+          <label class="chk"><input type="checkbox" v-model="form.ai_analyze" /> 命中后 AI 简析日志上下文</label>
+          <div v-if="err" class="err-msg">{{ err }}</div>
+          <div class="dlg-act">
+            <button @click="showForm = false">取消</button>
+            <button class="primary" @click="save" :disabled="busy">保存并启用</button>
+          </div>
         </div>
-        <div v-if="err" class="err-msg">{{ err }}</div>
       </div>
     </div>
   </div>
@@ -115,9 +179,12 @@ import { ref, computed, onMounted } from 'vue'
 import { usePagePolling } from '../usePagePolling'
 import { api } from '../api'
 import { can } from '../auth'
+import WsDrawer from '../components/WsDrawer.vue'
 
+const view = ref<'hits' | 'rules'>('hits')
 const rules = ref<any[]>([])
 const hits = ref<any[]>([])
+const activeHit = ref<any>(null)
 const presets = ref<any[]>([])
 const channels = ref<any[]>([])
 const hosts = ref<any[]>([])
@@ -126,19 +193,24 @@ const busy = ref(false)
 const err = ref('')
 const canManage = computed(() => can('monitor_manage'))
 const linuxHosts = computed(() => hosts.value.filter((h: any) => (h.asset_type || 'linux') === 'linux'))
+const enabledCount = computed(() => rules.value.filter(r => r.enabled).length)
+const allTargets = computed(() => rules.value.flatMap(r => r.targets || []))
+const okTargetCount = computed(() => allTargets.value.filter((t: any) => t.status === 'ok').length)
+const errorTargetCount = computed(() => allTargets.value.filter((t: any) => ['stale', 'error'].includes(t.status)).length)
 
 const emptyForm = () => ({ name: '', hostSel: [] as string[], log_paths: '', pattern: '', severity: 'high', interval: 120, max_hits_per_alert: 20, chanList: [] as string[], ai_analyze: true })
 const form = ref<any>(emptyForm())
 
 const sevName = (s: string) => ({ critical: '严重', high: '高', medium: '中', low: '低' }[s] || s)
-const labels:Record<string,string>={off:'已停用',ok:'采集正常',behind:'补采中',stale:'采集超时',pending:'等待首次采集',error:'采集失败'}
-const fmt = (t: string) => t ? new Date(t.endsWith('Z')? t : t + 'Z').toLocaleString('zh-CN', { hour12: false, month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '-'
+const labels: Record<string, string> = { off: '已停用', ok: '采集正常', behind: '补采中', stale: '采集超时', pending: '等待首次采集', error: '采集异常' }
+const fmt = (t: string) => t ? new Date(/(Z|[+-]\d\d:\d\d)$/i.test(t) ? t : t + 'Z').toLocaleString('zh-CN', { hour12: false, month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '-'
+const firstLine = (s: string) => (String(s || '').split('\n').find(x => x.trim()) || '—').slice(0, 96)
 
 async function load() {
-  rules.value = await api.get('/api/logwatch/rules')
-  hits.value = await api.get('/api/logwatch/hits?limit=40')
+  const [rs, hs] = await Promise.all([api.get('/api/logwatch/rules'), api.get('/api/logwatch/hits?limit=40')])
+  rules.value = Array.isArray(rs) ? rs : []
+  hits.value = Array.isArray(hs) ? hs : []
 }
-
 async function save() {
   busy.value = true; err.value = ''
   try {
@@ -155,23 +227,19 @@ async function save() {
   } catch (e: any) { err.value = e.message || '保存失败' }
   finally { busy.value = false }
 }
-
 async function applyPreset(i: number) {
   if (!confirm(`套用模板「${presets.value[i].name}」？\n${presets.value[i].desc}\n\n首轮只记录基线不告警，之后新增命中才通知。`)) return
   await api.post(`/api/logwatch/presets/${i}/apply`, {})
   await load()
 }
-
 async function toggle(r: any) {
   await api.put(`/api/logwatch/rules/${r.id}`, { ...r, enabled: !r.enabled })
   await load()
 }
-
 async function checkNow(r: any) {
   await api.post(`/api/logwatch/rules/${r.id}/check-now`, {})
   setTimeout(load, 5000)
 }
-
 async function delRule(r: any) {
   if (!confirm(`删除规则「${r.name}」？`)) return
   await api.del(`/api/logwatch/rules/${r.id}`)
@@ -184,61 +252,48 @@ onMounted(async () => {
   try { channels.value = await api.get('/api/monitor/channels') } catch { channels.value = [] }
   try { hosts.value = await api.get('/api/hosts') } catch { hosts.value = [] }
 })
-
 </script>
 
 <style scoped>
-.top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
-.hint { font-size: 12px; margin-bottom: 12px; line-height: 1.7; }
-.presets { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 14px; margin-bottom: 12px; }
-.preset { font-size: 12px; padding: 4px 12px; border: 1px solid var(--border); border-radius: 14px; cursor: pointer; color: var(--text-dim); }
+.lw-err-banner { padding: 10px 14px; margin-bottom: 12px; color: var(--red); display: flex; align-items: center; gap: 10px; }
+.lw-preview { max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.presets { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 12px 16px; margin-bottom: 14px; }
+.preset { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; padding: 4px 12px; border: 1px solid var(--border); border-radius: 999px; cursor: pointer; background: var(--bg-soft); color: var(--text-dim); }
 .preset:hover { border-color: var(--neon); color: var(--neon); background: var(--neon-dim); }
-.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
-.card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
-.rule { border: 1px solid var(--border); border-radius: 9px; padding: 9px 12px; margin-bottom: 8px; }
-.rule.off { opacity: .5; }
-.r-head { display: flex; align-items: center; gap: 8px; font-size: 13px; flex-wrap: wrap; }
-.r-head .right { margin-left: auto; display: flex; gap: 5px; }
-.sev { font-size: 10px; padding: 1px 7px; border-radius: 4px; }
-.sev.critical { background: rgba(220,38,38,.2); color: var(--red); }
-.sev.high { background: rgba(251,146,60,.15); color: var(--yellow); }
-.sev.medium { background: rgba(251,191,36,.15); color: var(--yellow); }
-.sev.low { background: rgba(96,165,250,.15); color: var(--neon); }
-.r-meta { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; }
-.r-meta code { color: var(--green); font-size: 11px; font-family: Consolas, monospace; word-break: break-all; }
-.tag { font-size: 10px; padding: 1px 8px; border-radius: 4px; }
-.tag.green { background: rgba(19,157,109,.15); color: var(--green); }
-.tag.red { background: rgba(248,113,113,.15); color: var(--red); }
-.tag.gray { background: var(--border); color: var(--text-dim); }
-.hit { border: 1px solid rgba(248,113,113,.3); border-left: 3px solid var(--red); border-radius: 8px; padding: 9px 12px; margin-bottom: 8px; }
-.h-head { display: flex; align-items: center; gap: 8px; font-size: 12.5px; flex-wrap: wrap; }
-.h-head .right { margin-left: auto; }
-.h-lines { background: var(--panel); border-radius: 6px; padding: 8px 10px; font-size: 11px; color: var(--red);
-  white-space: pre-wrap; word-break: break-all; max-height: 130px; overflow: auto; margin: 7px 0 0; }
-.h-ai { font-size: 12px; margin-top: 7px; color: var(--text); background: var(--bg-soft); border-radius: 6px; padding: 7px 10px; line-height: 1.6; }
-.empty { text-align: center; padding: 28px; font-size: 12.5px; }
-.small { font-size: 11px; }
+.rule { padding: 15px 16px; display: flex; flex-direction: column; gap: 9px; }
+.rule.off { opacity: .6; }
+.r-head { display: flex; align-items: center; gap: 8px; font-size: 14px; flex-wrap: wrap; }
+.r-meta { display: flex; flex-direction: column; gap: 3px; word-break: break-all; }
+.lw-pat { display: inline-block; padding: 3px 8px; border-radius: 6px; background: #f1f5f9; color: #0f172a; font-family: Consolas, monospace; font-size: 12px; width: fit-content; max-width: 100%; overflow-wrap: anywhere; }
+.lw-targets { display: flex; flex-direction: column; gap: 6px; }
+.watch-line { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 12px; padding: 7px 10px; background: #f8fafd; border: 1px solid var(--line); border-radius: 7px; overflow-wrap: anywhere; }
+.r-foot { display: flex; justify-content: flex-end; gap: 6px; border-top: 1px solid var(--line); padding-top: 10px; }
+.sev { font-size: 10.5px; padding: 2px 7px; border-radius: 4px; font-weight: 600; }
+.sev.critical { background: #fdecea; color: #b4342d; }
+.sev.high { background: #fff4e2; color: #a85a08; }
+.sev.medium { background: #fef9c3; color: #854d0e; }
+.sev.low { background: #ecf3ff; color: var(--neon); }
+.tag { font-size: 11px; padding: 2px 7px; border-radius: 4px; white-space: nowrap; }
+.tag.green { background: #e6f6ef; color: #08724f; }
+.tag.red { background: #fdecea; color: #b4342d; }
+.tag.yellow { background: #fff4e2; color: #a85a08; }
+.tag.gray { background: #eef2f7; color: var(--text-dim); }
+.h-ai { font-size: 13px; color: var(--text); background: #f2f6ff; border: 1px solid #d4e2fc; border-radius: 9px; padding: 11px 14px; line-height: 1.65; }
+.empty { text-align: center; padding: 34px; font-size: 13px; }
+.small { font-size: 11.5px; }
 .mono { font-family: Consolas, monospace; }
-.mini { padding: 2px 9px; font-size: 11px; }
+.red { color: var(--red); }
+.mini { padding: 3px 9px; font-size: 11.5px; }
 .mini.danger { color: var(--red); }
-.mask { position: fixed; inset: 0; background: rgba(5,8,15,.75); display: flex; align-items: center; justify-content: center; z-index: 50; }
-.dlg { background: var(--panel); border: 1px solid var(--control); border-radius: 12px; padding: 22px; width: 560px; max-width: 92vw; max-height: 88vh; overflow-y: auto; }
-.dlg h3 { margin-bottom: 14px; font-size: 15px; }
-.dlg label { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; color: var(--text-dim); margin-bottom: 11px; }
+.dlg h3 { margin: 0 0 12px; font-size: 16px; }
+.dlg { display: flex; flex-direction: column; gap: 10px; }
+.dlg label { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; color: var(--text-dim); }
 .dlg input, .dlg select { background: var(--panel); border: 1px solid var(--control); color: var(--text); border-radius: 6px; padding: 7px 10px; font-size: 13px; }
-.dlg select[multiple] option { padding: 3px 6px; }
-.dlg em { font-style: normal; font-size: 10.5px; }
+.dlg em { font-style: normal; font-size: 11px; }
 .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
 .chk { flex-direction: row !important; align-items: center; gap: 6px !important; }
 .chan-pick { display: flex; gap: 12px; flex-wrap: wrap; }
-.dlg-act { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
-.btn { background: var(--bg-soft); border: 1px solid var(--control); color: var(--text); padding: 6px 14px; border-radius: 7px; cursor: pointer; font-size: 13px; }
-.btn.primary { background: linear-gradient(135deg, #2563eb, #1d4ed8); border-color: #3b82f6; }
-.btn:disabled { opacity: .45; cursor: not-allowed; }
-.err-msg { color: var(--red); font-size: 12px; margin-top: 9px; }
-.watch-line{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:12px;margin:10px 0;padding:9px 10px;background:var(--bg);border-radius:6px;overflow-wrap:anywhere}
-.cols{grid-template-columns:repeat(2,minmax(0,1fr))}
-.cols .card,.rule,.r-meta{min-width:0;overflow-wrap:anywhere}
-.r-head,.h-head{flex-wrap:wrap}.r-meta code,.r-meta span,.h-head span{white-space:normal;overflow-wrap:anywhere}
-@media(max-width:980px){.cols{grid-template-columns:minmax(0,1fr)}}
+.dlg-act { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+.err-msg { color: var(--red); font-size: 12px; }
+@media (max-width: 760px) { .grid3 { grid-template-columns: 1fr; } .lw-preview { max-width: 180px; } }
 </style>

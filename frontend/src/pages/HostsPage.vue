@@ -2,8 +2,8 @@
   <div class="page hosts-page">
     <div class="ws-head">
       <div class="ws-title">
-        <h2>主机管理</h2>
-        <span class="ws-pill" v-if="loadState === 'ready'">共 {{ typeHosts.length }} 台</span>
+        <h2>资产台账</h2>
+        <span class="ws-pill" v-if="loadState === 'ready'">{{ '共 ' + typeHosts.length + ' 台' }}</span>
       </div>
       <div class="ws-acts">
         <button @click="checkAll" :disabled="demo || busy || checkingBatch || checking!==null || loadState!=='ready' || !typeHosts.length"

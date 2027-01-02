@@ -1,50 +1,65 @@
 <template>
   <div class="page term-page">
-    <div class="top">
-      <h2>Web 终端</h2>
-      <select v-model="selectedHost" class="hostsel" aria-label="选择终端主机" :disabled="hostLoading || hostError">
-        <option disabled :value="null">{{ hostLoading ? '正在更新主机…' : '请选择主机' }}</option>
-        <option v-for="h in onlineHosts" :key="h.id" :value="h.id">{{ h.name }} ({{ h.ip }})</option>
-      </select>
-      <button class="primary" @click="openTab()" :disabled="demo || connecting || !selectedHost || hostError || hostLoading">＋ 打开终端</button>
-      <button v-if="hostError" @click="loadHosts">主机列表更新失败，点击重试</button>
-      <div class="fs-ctrl" title="终端字体大小（也可 Ctrl+滚轮 / Ctrl±）">
-        <button class="fs-btn" @click="setFontSize(fontSize - 1)">A−</button>
-        <span class="fs-val">{{ fontSize }}px</span>
-        <button class="fs-btn" @click="setFontSize(fontSize + 1)">A＋</button>
+    <div class="ws-head term-head">
+      <div class="ws-title">
+        <h2>Web 终端</h2>
+        <span class="ws-pill" :class="tabs.length ? 'ok' : ''">{{ tabs.length ? tabs.length + ' 个活跃会话' : '待连接' }}</span>
       </div>
-      <button v-if="featEnabled('term_record')" class="rec-btn" @click="toggleSessions" :class="{ on: showSessions }">会话录制</button>
-      <button v-if="tabs.length" class="ai-btn" :class="{ on: showAi }" @click="showAi = !showAi">AI 伴随</button>
+      <div class="ws-acts term-acts">
+        <select v-model="selectedHost" class="hostsel" aria-label="选择终端主机" :disabled="hostLoading || hostError">
+          <option disabled :value="null">{{ hostLoading ? '正在更新主机…' : '请选择主机' }}</option>
+          <option v-for="h in onlineHosts" :key="h.id" :value="h.id">{{ h.name }} ({{ h.ip }})</option>
+        </select>
+        <button class="primary" @click="termView = 'live'; openTab()" :disabled="demo || connecting || !selectedHost || hostError || hostLoading">＋ 打开终端</button>
+        <button v-if="hostError" @click="loadHosts">重新加载主机</button>
+        <div class="fs-ctrl" title="终端字体大小（也可 Ctrl+滚轮 / Ctrl±）">
+          <button class="fs-btn" @click="setFontSize(fontSize - 1)">A−</button>
+          <span class="fs-val">{{ fontSize }}px</span>
+          <button class="fs-btn" @click="setFontSize(fontSize + 1)">A＋</button>
+        </div>
+        <button v-if="tabs.length" class="ai-btn" :class="{ on: showAi }" @click="showAi = !showAi">AI 伴随</button>
+      </div>
     </div>
 
-    <!-- 会话录制列表 -->
-    <div v-if="showSessions" class="card sess-panel">
+    <div v-if="featEnabled('term_record')" class="ws-tabs term-ws-tabs" role="tablist" aria-label="Web 终端视图">
+      <button type="button" role="tab" :class="{ on: termView === 'live' }" :aria-selected="termView === 'live'" @click="termView = 'live'; nextTick(resizeHandler)">
+        实时终端会话<span v-if="tabs.length" class="ws-cnt">{{ tabs.length }}</span>
+      </button>
+      <button type="button" role="tab" :class="{ on: termView === 'sessions' }" :aria-selected="termView === 'sessions'" @click="termView = 'sessions'; showSessions = true; loadSessions()">
+        会话录制与审计<span v-if="sessions.length" class="ws-cnt">{{ sessions.length }}</span>
+      </button>
+    </div>
+
+    <!-- 会话录制列表（v-show 切换保证活动 xterm WebSocket 连接不断开） -->
+    <div v-show="featEnabled('term_record') && termView === 'sessions'" class="card sess-panel">
       <div class="card-head">
-        <b>终端会话录制</b>
-        <span class="dim small">每次 Web 终端会话全程录制（等保审计），可回放/导出</span>
+        <b>终端会话录制与审计</b>
+        <span class="dim small">每次 Web 终端会话全程录制，支持倍速回放与导出</span>
         <button class="mini" style="margin-left:auto" @click="loadSessions" :disabled="loadingSessions">{{ loadingSessions ? '读取中…' : '刷新' }}</button>
       </div>
       <div v-if="sessionError" class="sess-error" role="alert">会话列表读取失败。{{ sessions.length ? '保留上次结果，请刷新后核对。' : '请点击刷新重试。' }}</div>
-      <table v-if="sessions.length">
-        <thead><tr><th>#</th><th>主机</th><th>操作人</th><th>开始时间</th><th>时长</th><th>事件</th><th>流量(入/出)</th><th>状态</th><th></th></tr></thead>
-        <tbody>
-          <tr v-for="s in sessions" :key="s.id">
-            <td class="mono">{{ s.id }}</td>
-            <td>{{ s.host_name }} <span class="dim small mono">{{ s.host_ip }}</span></td>
-            <td>{{ s.actor }}</td>
-            <td class="mono small">{{ fmtT(s.started_at) }}</td>
-            <td class="mono small">{{ fmtDur(s.duration_s) }}</td>
-            <td class="mono small">{{ s.events }}</td>
-            <td class="mono small">{{ fmtB(s.bytes_in) }} / {{ fmtB(s.bytes_out) }}</td>
-            <td><span :class="['tag', s.status === 'open' ? 'blue' : s.status === 'truncated' ? 'yellow' : 'gray']">
-              {{ ({ open: '进行中', closed: '已结束', truncated: '已截断', error: '异常' } as Record<string, string>)[s.status] || s.status }}</span></td>
-            <td>
-              <button class="mini" @click="playback(s)" :disabled="s.status === 'open' && !s.events">▶ 回放</button>
-              <button class="mini" @click="exportSess(s)">导出</button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+      <div class="ws-table-card" v-if="sessions.length">
+        <table>
+          <thead><tr><th>#</th><th>主机</th><th>操作人</th><th>开始时间</th><th>时长</th><th>事件</th><th>流量(入/出)</th><th>状态</th><th></th></tr></thead>
+          <tbody>
+            <tr v-for="s in sessions" :key="s.id">
+              <td class="mono">{{ s.id }}</td>
+              <td>{{ s.host_name }} <span class="dim small mono">{{ s.host_ip }}</span></td>
+              <td>{{ s.actor }}</td>
+              <td class="mono small">{{ fmtT(s.started_at) }}</td>
+              <td class="mono small">{{ fmtDur(s.duration_s) }}</td>
+              <td class="mono small">{{ s.events }}</td>
+              <td class="mono small">{{ fmtB(s.bytes_in) }} / {{ fmtB(s.bytes_out) }}</td>
+              <td><span :class="['tag', s.status === 'open' ? 'blue' : s.status === 'truncated' ? 'yellow' : 'gray']">
+                {{ ({ open: '进行中', closed: '已结束', truncated: '已截断', error: '异常' } as Record<string, string>)[s.status] || s.status }}</span></td>
+              <td>
+                <button class="mini" @click="playback(s)" :disabled="s.status === 'open' && !s.events">▶ 回放</button>
+                <button class="mini" @click="exportSess(s)">导出</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
       <div v-else-if="!sessionError && !loadingSessions" class="dim empty">暂无终端会话记录。打开 Web 终端操作后，会话会自动出现在这里</div>
     </div>
 
@@ -74,6 +89,7 @@
       </div>
     </div>
 
+    <div v-show="termView === 'live'" class="live-shell">
     <div v-if="tabs.length" class="tabbar">
       <div v-for="t in tabs" :key="t.id" :class="['tab', { active: activeTab === t.id }]" @click="focusTab(t.id)">
         <span class="dot" :class="{ on: t.connected }"></span>
@@ -138,6 +154,7 @@
     <div v-if="!tabs.length" class="empty-hint card">
       <p class="dim">选择上方主机后点"打开终端"，即可在浏览器里直接操作服务器。</p>
       <p class="dim">会话全程计入审计日志（term.open / term.close）。选中终端文本可唤起 AI 伴随解答报错。</p>
+    </div>
     </div>
   </div>
 </template>
@@ -217,6 +234,7 @@ watch(showAi, open => { if (!open) quote.value = '';nextTick(resizeHandler) }, {
 const selPos = ref<Record<string, string>>({})
 
 // ---- 会话录制与回放 ----
+const termView = ref<'live' | 'sessions'>('live')
 const showSessions = ref(false)
 const sessions = ref<any[]>([])
 const loadingSessions = ref(false)
@@ -607,10 +625,13 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.term-page { display: flex; flex-direction: column; }
-.top { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; }
-.top h2 { flex: 1; margin-bottom: 0; }
-.hostsel { min-width: 240px; }
+.term-page { display: flex; flex-direction: column; padding: var(--page-pad); }
+.term-head { margin-bottom: 10px; }
+.term-ws-tabs { margin-bottom: 12px; }
+.live-shell { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.hostsel { min-width: 220px; min-height: 34px; }
+.sess-panel { flex: 1; overflow: auto; max-height: none; }
+@media(max-width:800px){.term-acts{width:100%}.hostsel{flex:1 1 100%;max-width:100%}.main-row{flex-direction:column;min-height:420px}.term-wrap{height:55vh;min-height:340px}.ai-panel{width:100%;max-width:100%}}
 .sess-error { color: var(--red); padding: 12px; }
 .ai-btn { border-color: rgba(83,101,181,.4); color: var(--purple); }
 .ai-btn.on { background: rgba(83,101,181,.15); border-color: var(--purple); }

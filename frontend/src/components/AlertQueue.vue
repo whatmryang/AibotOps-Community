@@ -346,7 +346,8 @@ footer{border:0;border-top:1px solid var(--line);justify-content:flex-end}
 .tools input[type=date]{width:100%;flex:1;min-width:0;padding:6px}
 }
 .evidence-link{display:block;margin:5px 0 0;padding:0;border:none;color:var(--neon);background:none;font-size:12px}
-.evidence{margin:auto 0 auto auto;width:min(510px,100vw);height:100dvh;max-width:100%;max-height:100dvh;color:var(--text);background:var(--panel);border:0;box-shadow:-8px 0 32px #0a244328;padding:22px;overflow:auto;font-size:14px;line-height:1.7;overflow-wrap:anywhere}
+.evidence{margin:0 0 0 auto;width:min(580px,100vw);height:100dvh;max-width:100vw;max-height:100dvh;color:var(--text);background:var(--panel);border:0;border-left:1px solid var(--border);border-radius:14px 0 0 14px;box-shadow:-8px 0 32px #0f172a28;padding:22px;overflow:auto;font-size:14px;line-height:1.7;overflow-wrap:anywhere}
+@media(max-width:760px){.evidence{width:100vw;border-radius:0;border-left:0;padding:16px}}
 .evidence::backdrop{background:#091d3b55}
 .ev-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;font-size:16px}
 .ev-section{border-top:1px solid var(--border);padding:16px 0;margin-top:12px}

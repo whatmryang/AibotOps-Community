@@ -1,9 +1,14 @@
 <template>
   <div class="page dash">
-    <div class="dash-head">
-      <h2>运维总览</h2>
-      <div class="sync">
-        <span v-if="clock" class="dim"><UiIcon name="clock" :size="14"/> {{ failed ? '上次成功' : '更新于' }} {{ clock }}</span>
+    <div class="ws-head">
+      <div class="ws-title">
+        <h2>运维总览</h2>
+        <span v-if="clock && ov.assets.total" class="ws-pill" :class="ov.assets.offline ? 'warn' : 'ok'">
+          {{ '在线率 ' + Math.round(ov.assets.online / ov.assets.total * 100) + '%' }}
+        </span>
+      </div>
+      <div class="ws-acts">
+        <span v-if="clock" class="dim dash-clock"><UiIcon name="clock" :size="14"/> {{ failed ? '上次成功' : '更新于' }} {{ clock }}</span>
         <button :disabled="loading" @click="load"><UiIcon name="refresh" :size="15"/>{{ loading ? '刷新中' : '刷新' }}</button>
       </div>
     </div>
@@ -59,7 +64,7 @@
       </div>
       <div class="column">
         <section v-if="clock" class="card distribution">
-          <header><h3>资产分布</h3><button class="link" @click="nav('hosts')">主机管理 <UiIcon name="right" :size="14"/></button></header>
+          <header><h3>资产分布</h3><button class="link" @click="nav('hosts')">资产管理 <UiIcon name="right" :size="14"/></button></header>
           <div class="asset-body" v-if="types.length && ov.assets.total">
             <div class="donut">
               <svg viewBox="0 0 124 124" aria-hidden="true">
@@ -153,10 +158,10 @@ const attention = computed(() => {
 })
 
 
-const destination: Record<string,string> = { hosts:'主机管理', monitor:'监控中心', service:'服务拨测', vuln:'漏洞修复', jobs:'任务与审批', backup:'配置备份' }
+const destination: Record<string,string> = { hosts:'资产管理', monitor:'监控中心', service:'服务拨测', vuln:'漏洞巡检', jobs:'任务与审批', backup:'配置备份' }
 const shortcuts = computed(() => [
-  ['chat','AI 控制台'], ['anomaly','异常排查'], ['inspection','一键巡检'],
-  ['hosts','主机管理'], ['term','Web 终端'], ['screen','监控大屏'],['files','文件管理'],['kb','知识库'],['scripts','脚本库']
+  ['chat','AI 控制台'], ['anomaly','巡检与诊断'], ['inspection','全量巡检'],
+  ['hosts','资产管理'], ['term','Web 终端'], ['screen','监控大屏'],['files','文件管理'],['kb','知识库'],['scripts','脚本库']
 ].filter(([k]) => !requiredTier(k) && (k !== 'term' || can('term_open'))).slice(0,6))
 const activityKeys:Record<string,string>={'配置变更':'config_changes','今日调用':'tokens','WAF 拦截':'waf','日志命中':'log_hits','处置中':'remediation','今日 Token':'tokens'}
 const activity = computed(() => {
@@ -219,12 +224,11 @@ onBeforeUnmount(() => window.clearInterval(timer))
 </script>
 <style scoped>
 .dash{padding:22px 26px 26px}
-.dash-head,.sync,header,.duty,.warning,.att,.item,.go,.empty,.link,.metric-label,.sync button{display:flex;align-items:center}
-.dash-head,header{justify-content:space-between;gap:10px}
-.dash-head,.warning,.kpis,.wait{margin-bottom:17px}
-.dash-head h2{margin:0}
-.sync{gap:16px;font-size:12.5px}
-.sync button,.warning button{padding:6px 12px;gap:6px}
+.dash-clock,header,.duty,.warning,.att,.item,.go,.empty,.link,.metric-label,.ws-acts button{display:flex;align-items:center}
+.dash-clock{gap:5px;font-size:12.5px}
+header{justify-content:space-between;gap:10px}
+.warning,.kpis,.wait{margin-bottom:17px}
+.ws-acts button,.warning button{padding:6px 12px;gap:6px}
 .warning{background:#fff6e5;color:#96530c;font-size:13px;padding:12px 15px;border-radius:8px;gap:10px;flex-wrap:wrap}
 .warning button{margin-left:auto}
 .kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding:0;overflow:hidden}

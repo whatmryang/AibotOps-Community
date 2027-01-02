@@ -19,9 +19,16 @@
     </div>
     <!-- 主对话区 -->
     <div class="chat-main">
-    <div class="modes">
-      <div><button :class="{chosen:mode==='diagnose'}" :disabled="loading" @click="mode='diagnose'">只读诊断</button><button :class="{chosen:mode==='agent'}" :disabled="loading" @click="mode='agent'">运维协作</button></div>
-      <span>{{mode==='diagnose'?'只查已有记录，不连接主机或下发任务':'按账号权限调用工具，部分只读任务会立即执行'}}</span>
+    <div class="chat-top">
+      <div class="ws-seg" role="group" aria-label="AI 运行模式">
+        <button type="button" :aria-pressed="mode === 'diagnose'" :class="{ on: mode === 'diagnose' }" :disabled="loading" @click="mode = 'diagnose'">只读诊断</button>
+        <button type="button" :aria-pressed="mode === 'agent'" :class="{ on: mode === 'agent' }" :disabled="loading" @click="mode = 'agent'">运维协作</button>
+      </div>
+      <span class="chat-mode-hint dim small">{{ mode === 'diagnose' ? '只查已有记录，不连接主机或下发任务' : '按账号权限调用工具，部分只读任务会立即执行' }}</span>
+      <div class="chat-top-acts">
+        <button type="button" class="mini" @click="toggleHistory" title="对话历史">对话历史</button>
+        <button type="button" class="mini primary" @click="newSession" :disabled="loading" title="新会话">＋ 新对话</button>
+      </div>
     </div>
     <!-- Token 配额提示（仅限额租户显示） -->
     <div v-if="quota && !quota.unlimited" class="quota-tip"
@@ -85,8 +92,6 @@
         v-model="input" rows="2" placeholder="输入现象、主机编号和时间范围，Shift + Enter 换行"
         @keydown.enter.exact.prevent="send()" :disabled="demo || loading"></textarea>
       <button class="primary send" @click="send()" :disabled="demo || loading || !input.trim()">发送 ➤</button>
-      <button class="newchat" @click="newSession" :disabled="loading" title="新会话">＋</button>
-      <button class="newchat" @click="toggleHistory" title="对话历史">历史</button>
     </div>
     <div v-if="err" class="err-bar">{{ err }}</div>
     </div><!-- /chat-main -->
@@ -115,11 +120,15 @@ async function loadQuota() {
 }
 // Token 充值入口（运营方在系统设置里配置）
 const shop = ref<any>({ enabled: false })
+async function loadShop() {
+  if(demo)return
+  try { shop.value = await api.get('/api/token-shop') } catch { shop.value = { enabled: false } }
+}
 const mode=ref('diagnose')
 const historyQuery=ref('')
 const historyErr=ref('')
 let epoch=0
-onMounted(() => { loadQuota();loadSessions() })
+onMounted(() => { loadQuota();loadShop();loadSessions() })
 // ---- 对话历史 ----
 const showHistory = ref(false)
 const sessions = ref<any[]>([])
@@ -370,10 +379,13 @@ function newSession() {
 .send { align-self: flex-end; }
 .newchat { align-self: flex-end; width: 40px; font-size: 18px; }
 .err-bar { padding: 8px 32px; background: rgba(248,113,113,.1); color: var(--red); font-size: 12.5px; }
-.modes{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:12px 20px;border-bottom:1px solid var(--border);font-size:12px;color:var(--text-dim)}
-.modes div{display:flex;padding:3px;background:var(--bg-soft);border-radius:9px}.modes button{border:none;background:none;padding:7px 14px;font-weight:600}.modes .chosen{background:var(--panel);color:var(--neon);box-shadow:0 1px 5px #243f6921}
+.chat-top{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;padding:10px 20px;border-bottom:1px solid var(--border);background:var(--panel)}
+.chat-top .ws-seg{margin:0}
+.chat-mode-hint{font-size:12px}
+.chat-top-acts{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.chat-top-acts .mini{padding:5px 12px;font-size:12.5px}
 .hist-panel input{margin:8px;min-width:0}.trace-item{flex-wrap:wrap}.cite{width:100%;white-space:pre-wrap;max-height:200px;overflow:auto}.cite summary{cursor:pointer;color:var(--neon)}
 .bubble,.chat-page,.stream{min-width:0;overflow-wrap:anywhere}.q-card{text-align:left}
-@media(max-width:760px){.chat-page{position:relative}.hist-panel{position:absolute;inset:0;z-index:5;width:100%;background:var(--panel)}.stream,.modes,.input-bar{padding:10px}.input-bar{gap:5px;flex-wrap:wrap}.input-bar textarea{flex:1 0 100%}.welcome{margin-top:10px}.quick{grid-template-columns:1fr;margin:14px 0;gap:6px}.welcome h1{font-size:20px}.q-card{padding:10px}.avatar{display:none}.bubble{max-width:100%}}
+@media(max-width:760px){.chat-page{position:relative}.hist-panel{position:absolute;inset:0;z-index:5;width:100%;background:var(--panel)}.stream,.chat-top,.input-bar{padding:10px}.chat-top-acts{margin-left:0}.input-bar{gap:6px;flex-wrap:wrap}.input-bar textarea{flex:1 0 100%}.welcome{margin-top:10px}.quick{grid-template-columns:1fr;margin:14px 0;gap:6px}.welcome h1{font-size:20px}.q-card{padding:10px}.avatar{display:none}.bubble{max-width:100%}}
 .hist-panel .hist-close{border:0;background:transparent;padding:4px 8px}.hist-panel .hi-del{font-size:12px}.hist-panel .hi-del:focus-visible{opacity:1}.chat-main .newchat[title="对话历史"]{width:auto;white-space:nowrap;min-width:48px;font-size:13px}
 </style>

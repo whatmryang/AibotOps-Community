@@ -295,68 +295,77 @@
       </div>
     </div>
 
-    <!-- 事件详情弹窗 -->
-    <div class="mask" v-if="detail" @click.self="closeEvent()">
-      <div class="dlg wide">
-        <h3>
-          <span class="lvl" :class="detail.level">{{ detail.level === 'red' ? '红' : '黄' }}</span>
-          #{{ detail.id }} · {{ detail.rule }} {{ detail.rule_label }}
-          <span class="tag" :class="stTag(detail.status)">{{ stName(detail.status) }}</span>
-        </h3>
-        <div class="dim small meta-line">
-          {{ detail.host_name }} ({{ detail.host_ip }}) · 对象 <code>{{ detail.obj }}</code> ·
-          触发 {{ detail.fire_count }} 次 · {{ fmt(detail.created_at) }}
-          <span v-if="detail.suppressed"> · 静默记录（维护窗口/静音期，未通知）</span>
+    <!-- 三级右侧宽抽屉：安全事件取证与闭环处置 -->
+    <WsDrawer
+      :open="!!detail"
+      wide
+      :title="detail ? '#' + detail.id + ' · ' + detail.rule + ' ' + detail.rule_label : ''"
+      :subtitle="detail ? detail.host_name + ' (' + detail.host_ip + ') · 对象 ' + detail.obj + ' · ' + fmt(detail.created_at) : ''"
+      @close="closeEvent()"
+    >
+      <template #badge v-if="detail">
+        <span class="lvl" :class="detail.level">{{ detail.level === 'red' ? '红' : '黄' }}</span>
+        <span class="tag" :class="stTag(detail.status)">{{ stName(detail.status) }}</span>
+      </template>
+      <template v-if="detail">
+        <div class="ws-kv">
+          <div><small>目标主机</small><b>{{ detail.host_name + ' (' + detail.host_ip + ')' }}</b></div>
+          <div><small>涉及对象</small><span class="mono">{{ detail.obj }}</span></div>
+          <div><small>累计触发</small><b>{{ detail.fire_count + ' 次' }}</b></div>
+          <div><small>发现时间</small><span>{{ fmt(detail.created_at) + (detail.suppressed ? ' · 静默记录' : '') }}</span></div>
         </div>
         <div class="ev-detail">{{ detail.detail }}</div>
         <section class="links7" v-if="detail.links">
-          <b>关联排查</b> · {{ fmt(detail.links.at) }}
+          <b>{{ '关联排查 · ' + fmt(detail.links.at) }}</b>
           <div class="dim">同主机事件、同 IP 的 WAF 命中取前后 30 分钟，仅作线索。</div>
           <div>处置台账 <span v-if="!detail.links.ledger.length" class="dim">暂无关联记录</span>
-            <div v-for="l in detail.links.ledger" :key="l.id">{{ l.ip }} · {{ banResult[l.state]||l.state }} · {{ fmt(l.ts) }}</div>
+            <div v-for="l in detail.links.ledger" :key="l.id">{{ l.ip }} · {{ banResult[l.state] || l.state }} · {{ fmt(l.ts) }}</div>
           </div>
           <div>同机事件 <span v-if="!detail.links.related.length" class="dim">无</span>
             <button class="mini" v-for="l in detail.links.related" :key="l.id" :disabled="busy" @click="openDetail(l)">#{{ l.id }} {{ l.rule }} · {{ stName(l.status) }}</button>
           </div>
           <div v-if="detail.links.ip">WAF · {{ detail.links.ip }} <span v-if="!detail.links.waf.length" class="dim">无匹配记录</span>
-            <div v-for="l in detail.links.waf" :key="l.id">{{ fmt(l.ts) }} · {{ l.site }} · {{ l.rule }} · {{ wafLabel[l.action]||l.action }}</div>
+            <div v-for="l in detail.links.waf" :key="l.id">{{ fmt(l.ts) }} · {{ l.site }} · {{ l.rule }} · {{ wafLabel[l.action] || l.action }}</div>
           </div>
-          <div>最近巡检 · 未关闭的高危及以上 <span v-if="!detail.links.findings.length" class="dim">{{ detail.links.scan_error?'本机采集异常，风险未知':detail.links.scan_id?'无':'暂无可用巡检' }}</span>
-            <button v-for="l in detail.links.findings" :key="l.id" :disabled="busy" class="mini" @click="openRisk(detail.links.scan_id,l.id)">#{{ l.id }} {{ l.title }} →</button>
+          <div>最近巡检 · 未关闭的高危及以上 <span v-if="!detail.links.findings.length" class="dim">{{ detail.links.scan_error ? '本机采集异常，风险未知' : detail.links.scan_id ? '无' : '暂无可用巡检' }}</span>
+            <button v-for="l in detail.links.findings" :key="l.id" :disabled="busy" class="mini" @click="openRisk(detail.links.scan_id, l.id)">#{{ l.id }} {{ l.title }} →</button>
           </div>
         </section>
-        <div class="sec-block" v-if="detail.ai_diagnosis">
-          <b class="small">AI 初诊 <span class="dim">({{ detail.ai_diagnosis_status }})</span></b>
-          <pre class="h-lines mono ai">{{ detail.ai_diagnosis }}</pre>
+        <div class="ws-drawer-sec" v-if="detail.ai_diagnosis">
+          <h4>{{ 'AI 初诊（' + detail.ai_diagnosis_status + '）' }}</h4>
+          <pre class="ws-code-box light wrap">{{ detail.ai_diagnosis }}</pre>
         </div>
-        <div class="sec-block" v-if="detail.evidence">
-          <b class="small">证据摘录（≤4KB）</b>
-          <pre class="h-lines mono">{{ detail.evidence }}</pre>
+        <div class="ws-drawer-sec" v-if="detail.evidence">
+          <h4>证据摘录（≤4KB）</h4>
+          <pre class="ws-code-box wrap">{{ detail.evidence }}</pre>
         </div>
-        <div class="sec-block" v-if="detail.notified"><b class="small">通知</b> <span class="dim small">{{ detail.notified }}</span></div>
-        <div class="sec-block" v-if="detail.handles && detail.handles.length">
-          <b class="small">处置流水</b>
+        <div class="ws-drawer-sec" v-if="detail.notified">
+          <h4>通知记录</h4>
+          <div class="dim small">{{ detail.notified }}</div>
+        </div>
+        <div class="ws-drawer-sec" v-if="detail.handles && detail.handles.length">
+          <h4>处置流水</h4>
           <div v-for="h in detail.handles" :key="h.id" class="dim small handle-line">
             {{ fmt(h.ts) }} · <b>{{ h.by }}</b> → {{ stName(h.state) }}<span v-if="h.note">：{{ h.note }}</span>
           </div>
         </div>
-        <div class="sec-block" v-if="canManage && ['open', 'claimed', 'handled', 'fp'].includes(detail.status)">
-          <label>处置结论（办结/误报必填，供审计追溯）
-            <textarea v-model="handleNote" maxlength="2000" :disabled="busy" rows="2" placeholder="如：已核实为运维跳板机扫描，加白名单；或：确认为爆破，已在防火墙封禁"></textarea>
-          </label>
-          <div class="dlg-act">
-            <button class="btn" :disabled="busy" @click="openDetail(detail,true)">刷新详情</button>
-            <button class="btn" v-if="detail.status === 'open'" @click="doTransition('claim')" :disabled="busy">认领</button>
-            <button class="btn primary" v-if="['open', 'claimed'].includes(detail.status)" @click="doTransition('handle')" :disabled="busy">办结</button>
-            <button class="btn" v-if="['open', 'claimed'].includes(detail.status)" @click="doTransition('fp')" :disabled="busy">标记误报</button>
-            <button class="btn" v-if="['handled', 'fp'].includes(detail.status)" @click="doTransition('reopen')" :disabled="busy">重新打开</button>
-            <button class="btn" @click="closeEvent()">关闭</button>
-          </div>
+        <div class="ws-drawer-sec" v-if="canManage && ['open', 'claimed', 'handled', 'fp'].includes(detail.status)">
+          <h4>处置结论（办结/误报必填）</h4>
+          <textarea v-model="handleNote" maxlength="2000" :disabled="busy" rows="2" class="sec-note-area" placeholder="如：已核实为运维跳板机扫描，加白名单；或：确认为爆破，已在防火墙封禁"></textarea>
         </div>
-        <div class="dlg-act" v-else><button class="btn" @click="closeEvent()">关闭</button></div>
         <div v-if="err" class="err-msg">{{ err }}</div>
-      </div>
-    </div>
+      </template>
+      <template #footer v-if="detail">
+        <template v-if="canManage && ['open', 'claimed', 'handled', 'fp'].includes(detail.status)">
+          <button :disabled="busy" @click="openDetail(detail, true)">刷新详情</button>
+          <button v-if="detail.status === 'open'" @click="doTransition('claim')" :disabled="busy">认领</button>
+          <button class="primary" v-if="['open', 'claimed'].includes(detail.status)" @click="doTransition('handle')" :disabled="busy">办结</button>
+          <button v-if="['open', 'claimed'].includes(detail.status)" @click="doTransition('fp')" :disabled="busy">标记误报</button>
+          <button v-if="['handled', 'fp'].includes(detail.status)" @click="doTransition('reopen')" :disabled="busy">重新打开</button>
+        </template>
+        <button @click="closeEvent()">关闭</button>
+      </template>
+    </WsDrawer>
 
     <!-- 主机配置弹窗 -->
     <div class="mask" v-if="cfgHost" @click.self="cfgHost = null">
@@ -399,6 +408,7 @@ import { ref, computed, onMounted } from 'vue'
 import { usePagePolling } from '../usePagePolling'
 import { api } from '../api'
 import { can } from '../auth'
+import WsDrawer from '../components/WsDrawer.vue'
 
 const canManage = computed(() => can('monitor_manage'))
 const tab = ref('events')
@@ -743,4 +753,5 @@ button.stat:hover{border-color:var(--neon)}
 .dlg,.ev-head,.ev{overflow-wrap:anywhere}
 
 .dlg .btn.primary{color:white}
+.sec-note-area { width: 100%; border: 1px solid var(--control); border-radius: 7px; padding: 8px 10px; font-size: 13px; background: var(--panel); color: var(--text); resize: vertical; box-sizing: border-box; }
 </style>

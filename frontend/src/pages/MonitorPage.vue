@@ -150,23 +150,33 @@
     </template>
 
     <template v-if="tab === 'alerts'">
-      <AlertQueue ref="queue" :compact="false" @open="openAlerts" />
+      <div class="ws-seg" role="group" aria-label="告警与根因视图">
+        <button type="button" :aria-pressed="alertSub === 'queue'" :class="{ on: alertSub === 'queue' }" @click="alertSub = 'queue'">告警事件队列</button>
+        <button type="button" :aria-pressed="alertSub === 'incidents'" :class="{ on: alertSub === 'incidents' }" @click="alertSub = 'incidents'; loadIncidents()">
+          AI 风暴聚合根因<span v-if="incidents.length" class="ws-cnt">{{ incidents.length }}</span>
+        </button>
+      </div>
+
+      <AlertQueue v-show="alertSub === 'queue'" ref="queue" :compact="false" @open="openAlerts" />
 
       <!-- AI 事件分析（告警风暴聚合根因） -->
-      <div class="ws-inline-panel">
-        <h3 class="sec">AI 事件分析
-          <span class="dim small">告警风暴自动聚合根因分析（10分钟内≥3条新告警触发，30分钟冷却）</span>
-          <button class="mini" style="margin-left:8px" @click="loadIncidents">⟳</button>
-          <button class="mini primary" v-if="canManage" :disabled="incBusy" @click="analyzeNow">
-            {{ incBusy ? '分析中…' : '立即分析' }}</button>
-        </h3>
+      <div v-show="alertSub === 'incidents'">
+        <div class="ws-toolbar">
+          <span class="dim small">10 分钟内 ≥3 条新告警自动聚合根因分析（30 分钟冷却）</span>
+          <div class="ws-spacer">
+            <button class="mini" @click="loadIncidents">刷新</button>
+            <button class="mini primary" v-if="canManage" :disabled="incBusy" @click="analyzeNow">
+              {{ incBusy ? '分析中…' : '立即分析' }}
+            </button>
+          </div>
+        </div>
         <div class="card" v-if="incidents.length">
           <div v-for="inc in incidents" :key="inc.id" class="inc-item" @click="openIncident(inc)">
             <div class="inc-head">
               <span :class="['tag', inc.status === 'done' ? 'green' : inc.status === 'failed' ? 'red' : 'blue']">
                 {{ ({ analyzing: '分析中', done: '已分析', failed: '失败' } as Record<string, string>)[inc.status] || inc.status }}</span>
               <b>#{{ inc.id }}</b>
-              <span class="tag orange">{{ inc.alert_count }} 条告警</span>
+              <span class="tag orange">{{ inc.alert_count + ' 条告警' }}</span>
               <span class="dim small">{{ inc.host_names || '-' }}</span>
               <span class="dim small" style="margin-left:auto">{{ ({ auto: '自动', manual: '手动', ai: 'AI' } as Record<string, string>)[inc.trigger] || inc.trigger }} · {{ fmt(inc.started_at) }}</span>
             </div>
@@ -247,34 +257,13 @@
         <div v-else class="dim empty">暂无静默规则。已知噪音告警可临时压制，最长30天，禁止全维度为空的"全局静默"</div>
       </div>
 
-      <div v-if="(canConfigure || isSample) && ruleTab === 'rules'" class="card">
-        <div class="rule-top"><h3>告警通知</h3><button class="mini" @click="$emit('settings','notify')">设置通知人和渠道</button></div>
-        <p class="dim small">在系统设置中管理联系人与投递目标。创建规则时可直接选择已启用的渠道。</p>
-      </div>
-
-      <div class="card" v-if="ruleTab === 'templates'">
-        <div class="rule-top">
-          <h3>通知模板 <span class="dim small">自定义各类通知的标题/正文，{变量} 自动填充，示例数据实时预览</span></h3>
-        </div>
-        <div class="tpl-grid">
-          <div v-for="(t, k) in templates" :key="k" class="tpl-item" :class="{ custom: t.customized }">
-            <div class="tpl-head">
-              <b>{{ t.label }}</b>
-              <span v-if="t.customized" class="tag purple">已自定义</span>
-              <span class="right">
-                <button class="mini" @click="editTpl(String(k))">编辑</button>
-                <button v-if="t.customized" class="mini danger" @click="resetTpl(String(k))">恢复默认</button>
-              </span>
-            </div>
-            <div class="dim small tpl-title">{{ t.title }}</div>
-          </div>
-        </div>
-      </div>
-
       <div class="card" v-if="ruleTab === 'rules'">
         <div class="rule-top">
           <h3>告警规则</h3>
-          <button class="primary mini" @click="showRuleForm = !showRuleForm">＋ 新规则</button>
+          <div class="ws-acts">
+            <button v-if="canConfigure || isSample" class="mini" @click="$emit('settings','notify')">通知人与渠道设置</button>
+            <button class="primary mini" @click="showRuleForm = !showRuleForm">＋ 新规则</button>
+          </div>
         </div>
         <div v-if="showRuleForm" class="rule-form">
           <input v-model="ruleForm.name" placeholder="规则名称，如：CPU过高" />
@@ -328,32 +317,53 @@
           </tbody>
         </table>
       </div>
-    </template>
-
-    <!-- 事件详情弹窗 -->
-    <div v-if="incDetail" class="mask" @click.self="incDetail = null">
-      <div class="card modal inc-modal">
-        <h3>事件 #{{ incDetail.id }} · {{ incDetail.alert_count }} 条告警聚合</h3>
-        <div class="dim small" style="margin-bottom:10px">
-          涉及主机：{{ incDetail.host_names || '-' }} ·
-          触发：{{ ({ auto: '风暴自动', manual: '手动', ai: 'AI对话' } as Record<string, string>)[incDetail.trigger] || incDetail.trigger }} ·
-          {{ fmt(incDetail.started_at) }}
-          <span :class="['tag', incDetail.status === 'done' ? 'green' : incDetail.status === 'failed' ? 'red' : 'blue']" style="margin-left:6px">
-            {{ ({ analyzing: '分析中', done: '已分析', failed: '失败' } as Record<string, string>)[incDetail.status] }}</span>
+      <div class="card" v-if="ruleTab === 'templates'">
+        <div class="rule-top">
+          <h3>通知模板 <span class="dim small">自定义各类通知的标题/正文，{变量} 自动填充，示例数据实时预览</span></h3>
         </div>
-        <template v-if="incDetail.status === 'done'">
-          <div class="inc-sec"><b>概要</b><p>{{ incDetail.summary }}</p></div>
-          <div class="inc-sec"><b>根因分析</b><pre class="inc-pre">{{ incDetail.root_cause }}</pre></div>
-          <div class="inc-sec"><b>处置建议</b><pre class="inc-pre">{{ incDetail.suggestion }}</pre></div>
-        </template>
-        <div v-else-if="incDetail.status === 'failed'" class="err">{{ incDetail.summary || '分析失败' }}</div>
-        <div v-else class="dim">AI 正在分析…稍后刷新查看</div>
-        <div class="modal-actions">
-          <button class="danger" v-if="canManage" @click="delIncident(incDetail)">删除事件</button>
-          <button @click="incDetail = null">关闭</button>
+        <div class="tpl-grid">
+          <div v-for="(t, k) in templates" :key="k" class="tpl-item" :class="{ custom: t.customized }">
+            <div class="tpl-head">
+              <b>{{ t.label }}</b>
+              <span v-if="t.customized" class="tag purple">已自定义</span>
+              <span class="right">
+                <button class="mini" @click="editTpl(String(k))">编辑</button>
+                <button v-if="t.customized" class="mini danger" @click="resetTpl(String(k))">恢复默认</button>
+              </span>
+            </div>
+            <div class="dim small tpl-title">{{ t.title }}</div>
+          </div>
         </div>
       </div>
-    </div>
+    </template>
+
+    <!-- 三级右侧宽抽屉：AI 聚合事件根因分析 -->
+    <WsDrawer
+      :open="!!incDetail"
+      wide
+      :title="incDetail ? '聚合事件 #' + incDetail.id + ' · ' + incDetail.alert_count + ' 条告警' : ''"
+      :subtitle="incDetail ? '涉及主机：' + (incDetail.host_names || '-') + ' · ' + fmt(incDetail.started_at) : ''"
+      @close="incDetail = null"
+    >
+      <template #badge v-if="incDetail">
+        <span :class="['tag', incDetail.status === 'done' ? 'green' : incDetail.status === 'failed' ? 'red' : 'blue']">
+          {{ ({ analyzing: '分析中', done: '已分析', failed: '失败' } as Record<string, string>)[incDetail.status] || incDetail.status }}
+        </span>
+      </template>
+      <template v-if="incDetail">
+        <template v-if="incDetail.status === 'done'">
+          <div class="ws-drawer-sec"><h4>事件概要</h4><p class="inc-p">{{ incDetail.summary }}</p></div>
+          <div class="ws-drawer-sec"><h4>根因分析</h4><pre class="ws-code-box light wrap">{{ incDetail.root_cause }}</pre></div>
+          <div class="ws-drawer-sec"><h4>处置建议</h4><pre class="ws-code-box light wrap">{{ incDetail.suggestion }}</pre></div>
+        </template>
+        <div v-else-if="incDetail.status === 'failed'" class="err">{{ incDetail.summary || '分析失败' }}</div>
+        <div v-else class="dim">AI 正在分析…请稍后刷新查看</div>
+      </template>
+      <template #footer v-if="incDetail">
+        <button class="danger" v-if="canManage" @click="delIncident(incDetail)">删除事件</button>
+        <button @click="incDetail = null">关闭</button>
+      </template>
+    </WsDrawer>
 
     <!-- 临时静默编辑弹窗 -->
     <div v-if="muteEdit" class="mask" @click.self="muteEdit = null">
@@ -456,6 +466,9 @@ import { api } from '../api'
 import { auth, can } from '../auth'
 import Gauge from '../components/Gauge.vue'
 import LineChart from '../components/LineChart.vue'
+import WsDrawer from '../components/WsDrawer.vue'
+
+const alertSub = ref<'queue' | 'incidents'>('queue')
 
 const isSample = import.meta.env.MODE==='demo'
 const canManage = computed(() => can('monitor_manage'))
